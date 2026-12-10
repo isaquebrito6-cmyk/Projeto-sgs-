@@ -63,18 +63,21 @@ export default function DashboardLayout({
   );
 
   return (
-    <div className="min-h-screen bg-slate-50">
-      <header className="lg:hidden sticky top-0 z-40 flex h-14 items-center gap-4 border-b bg-white px-4">
+    <div className="min-h-screen bg-[hsl(140_20%_98%)]">
+      {/* Faixa NR-26 no topo (mobile) */}
+      <div className="safety-stripe lg:hidden" />
+
+      <header className="lg:hidden sticky top-0 z-40 flex h-14 items-center gap-4 border-b bg-white/95 backdrop-blur px-4 shadow-sm">
         <button
           onClick={() => setSidebarOpen(true)}
-          className="p-2 -ml-2 rounded-md hover:bg-slate-100"
+          className="p-2 -ml-2 rounded-md hover:bg-sgs-50 text-sgs-800"
           aria-label="Abrir menu"
         >
           <Menu className="w-5 h-5" />
         </button>
         <div className="flex items-center gap-2">
-          <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-sgs-700 to-sgs-900 flex items-center justify-center ring-2 ring-amber-400/80 shadow-sm">
-            <Shield className="w-4 h-4 text-amber-300" />
+          <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-safety-green to-sgs-900 flex items-center justify-center ring-2 ring-safety-yellow/90 shadow-sm">
+            <Shield className="w-4 h-4 text-safety-yellow" />
           </div>
           <span className="font-bold text-sgs-900 tracking-tight">SGS</span>
         </div>
@@ -89,30 +92,32 @@ export default function DashboardLayout({
 
       <aside
         className={cn(
-          "fixed inset-y-0 left-0 z-50 w-64 bg-white border-r transform transition-transform duration-200 ease-in-out lg:translate-x-0 flex flex-col",
+          "fixed inset-y-0 left-0 z-50 w-64 bg-white border-r border-sgs-100 transform transition-transform duration-200 ease-in-out lg:translate-x-0 flex flex-col shadow-safety",
           sidebarOpen ? "translate-x-0" : "-translate-x-full"
         )}
       >
-        <div className="flex h-14 items-center justify-between px-4 border-b lg:h-16 shrink-0">
+        <div className="safety-stripe shrink-0" />
+
+        <div className="flex h-14 items-center justify-between px-4 border-b border-sgs-100 lg:h-16 shrink-0 bg-gradient-to-b from-sgs-50/80 to-white">
           <Link href="/dashboard" className="flex items-center gap-2">
-            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-600 to-sgs-900 flex items-center justify-center ring-2 ring-amber-400 shadow-md">
-              <Shield className="w-4 h-4 text-amber-300" />
+            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-safety-green to-sgs-900 flex items-center justify-center ring-2 ring-safety-yellow shadow-md">
+              <Shield className="w-4 h-4 text-safety-yellow" />
             </div>
             <div className="leading-tight">
               <span className="font-extrabold text-lg text-sgs-900 tracking-tight">SGS</span>
-              <p className="text-[10px] text-slate-400 font-medium">Segurança do Trabalho</p>
+              <p className="text-[10px] text-sgs-600 font-medium">Segurança do Trabalho</p>
             </div>
           </Link>
           <button
             onClick={() => setSidebarOpen(false)}
-            className="p-1.5 rounded-md hover:bg-slate-100 lg:hidden"
+            className="p-1.5 rounded-md hover:bg-sgs-100 lg:hidden"
             aria-label="Fechar menu"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        <nav className="p-3 space-y-1 overflow-y-auto flex-1 pb-36">
+        <nav className="p-3 space-y-0.5 overflow-y-auto flex-1 pb-40">
           {navItems.map((item) => {
             const isActive =
               pathname === item.href ||
@@ -123,20 +128,25 @@ export default function DashboardLayout({
                 href={item.href}
                 onClick={() => setSidebarOpen(false)}
                 className={cn(
-                  "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors",
+                  "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-all border border-transparent",
                   isActive
-                    ? "bg-sgs-100 text-sgs-800"
-                    : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+                    ? "bg-safety-green-soft text-safety-green border-safety-green-border shadow-sm"
+                    : "text-slate-600 hover:bg-sgs-50 hover:text-sgs-900"
                 )}
               >
-                <item.icon className="w-4 h-4 shrink-0" />
+                <item.icon
+                  className={cn(
+                    "w-4 h-4 shrink-0",
+                    isActive ? "text-safety-green" : "text-slate-400"
+                  )}
+                />
                 {item.label}
               </Link>
             );
           })}
         </nav>
 
-        <div className="absolute bottom-0 left-0 right-0 p-3 border-t space-y-2 bg-white">
+        <div className="absolute bottom-0 left-0 right-0 p-3 border-t border-sgs-100 space-y-1.5 bg-white">
           <p className="px-3 text-[10px] text-slate-400 truncate">
             {session?.user?.email}
             {role ? ` · ${role}` : ""}
@@ -147,8 +157,8 @@ export default function DashboardLayout({
             className={cn(
               "flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
               pathname.startsWith("/conta")
-                ? "bg-sgs-100 text-sgs-800"
-                : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+                ? "bg-safety-blue-soft text-safety-blue"
+                : "text-slate-600 hover:bg-sgs-50 hover:text-sgs-900"
             )}
           >
             <KeyRound className="w-4 h-4" />
@@ -157,7 +167,7 @@ export default function DashboardLayout({
           <InstallAppButton className="w-full" />
           <button
             onClick={() => signOut({ callbackUrl: "/login" })}
-            className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition-colors"
+            className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-safety-red hover:bg-safety-red-soft transition-colors"
           >
             <LogOut className="w-4 h-4" />
             Sair
@@ -166,6 +176,7 @@ export default function DashboardLayout({
       </aside>
 
       <main className="lg:pl-64">
+        <div className="hidden lg:block safety-stripe" />
         <div className="container max-w-7xl mx-auto p-4 md:p-6 lg:p-8">{children}</div>
       </main>
     </div>
