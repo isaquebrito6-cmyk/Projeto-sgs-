@@ -21,6 +21,8 @@ import {
   DoorOpen,
   IdCard,
   ListChecks,
+  HardHat,
+  MessageSquare,
 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { cn } from "@/lib/utils";
@@ -36,6 +38,8 @@ const ALL_NAV = [
   { href: "/pcmso", label: "PCMSO", icon: Stethoscope, roles: ["ADMIN", "EMPRESA"] },
   { href: "/exames", label: "Exames / ASO", icon: ClipboardList, roles: ["ADMIN", "EMPRESA", "CLINICA", "MEDICO"] },
   { href: "/treinamentos", label: "Treinamentos", icon: GraduationCap, roles: ["ADMIN", "EMPRESA"] },
+  { href: "/epi", label: "EPI (NR-6)", icon: HardHat, roles: ["ADMIN", "EMPRESA"] },
+  { href: "/dds", label: "DDS", icon: MessageSquare, roles: ["ADMIN", "EMPRESA"] },
   { href: "/cat", label: "CAT", icon: AlertTriangle, roles: ["ADMIN", "EMPRESA"] },
   { href: "/pt", label: "PT", icon: ClipboardCheck, roles: ["ADMIN", "EMPRESA"] },
   { href: "/pet", label: "PET (NR-33)", icon: DoorOpen, roles: ["ADMIN", "EMPRESA"] },
