@@ -22,12 +22,6 @@ export function isAdmin(user: SessionUser) {
   return user.role === "ADMIN";
 }
 
-/**
- * Filtro de empresaId em queries.
- * - ADMIN: undefined = sem filtro (vê tudo)
- * - EMPRESA: só a empresa vinculada
- * - CLINICA/MEDICO: "__none__" = não vê listas globais de empresa/colaboradores
- */
 export function empresaIdFilter(user: SessionUser): string | undefined {
   if (isAdmin(user)) return undefined;
   if (user.role === "EMPRESA") {
@@ -66,8 +60,8 @@ export function canManageCatalog(user: SessionUser) {
   return isAdmin(user);
 }
 
-/** Menus / rotas permitidos por papel */
 export function allowedNavHrefs(role: Role): string[] {
+  const conta = ["/conta"];
   switch (role) {
     case "ADMIN":
       return [
@@ -86,6 +80,7 @@ export function allowedNavHrefs(role: Role): string[] {
         "/pt",
         "/pet",
         "/ppp",
+        ...conta,
       ];
     case "EMPRESA":
       return [
@@ -103,12 +98,13 @@ export function allowedNavHrefs(role: Role): string[] {
         "/pt",
         "/pet",
         "/ppp",
+        ...conta,
       ];
     case "CLINICA":
     case "MEDICO":
-      return ["/dashboard", "/exames", "/clinicas"];
+      return ["/dashboard", "/exames", "/clinicas", ...conta];
     default:
-      return ["/dashboard"];
+      return ["/dashboard", ...conta];
   }
 }
 
