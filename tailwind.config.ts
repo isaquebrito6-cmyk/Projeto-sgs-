@@ -43,7 +43,7 @@ const config: Config = {
           DEFAULT: "hsl(var(--card))",
           foreground: "hsl(var(--card-foreground))",
         },
-        // Cores institucionais SGS
+        // Institucional SGS
         sgs: {
           50: "#f0f7f4",
           100: "#dcefe6",
@@ -57,11 +57,58 @@ const config: Config = {
           900: "#1b3b2f",
           950: "#0d2119",
         },
+        /**
+         * Cores de segurança alinhadas à NR-26 (MTE)
+         * Verde = segurança / liberado
+         * Amarelo = atenção / cautela
+         * Vermelho = perigo / proibição
+         * Azul = obrigação / ação mandatória
+         * Laranja = alerta de risco
+         */
+        safety: {
+          green: {
+            DEFAULT: "#2E7D32",
+            foreground: "#ffffff",
+            soft: "#E8F5E9",
+            border: "#A5D6A7",
+          },
+          yellow: {
+            DEFAULT: "#F9A825",
+            foreground: "#1a1a1a",
+            soft: "#FFF8E1",
+            border: "#FFE082",
+          },
+          red: {
+            DEFAULT: "#C62828",
+            foreground: "#ffffff",
+            soft: "#FFEBEE",
+            border: "#EF9A9A",
+          },
+          blue: {
+            DEFAULT: "#1565C0",
+            foreground: "#ffffff",
+            soft: "#E3F2FD",
+            border: "#90CAF9",
+          },
+          orange: {
+            DEFAULT: "#EF6C00",
+            foreground: "#ffffff",
+            soft: "#FFF3E0",
+            border: "#FFCC80",
+          },
+          black: {
+            DEFAULT: "#212121",
+            foreground: "#ffffff",
+          },
+        },
       },
       borderRadius: {
         lg: "var(--radius)",
         md: "calc(var(--radius) - 2px)",
         sm: "calc(var(--radius) - 4px)",
+      },
+      boxShadow: {
+        safety: "0 1px 2px rgba(13, 33, 25, 0.06), 0 4px 12px rgba(13, 33, 25, 0.06)",
       },
     },
   },

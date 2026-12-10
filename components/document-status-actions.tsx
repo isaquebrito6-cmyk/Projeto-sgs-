@@ -7,17 +7,20 @@ import { updatePCMSOStatus } from "@/app/actions/pcmso";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
 
-const FLOW: Record<string, { next?: string; label: string }[]> = {
+const FLOW: Record<
+  string,
+  { next?: string; label: string; variant: "caution" | "safety" | "danger" | "outline" }[]
+> = {
   RASCUNHO: [
-    { next: "EM_REVISAO", label: "Enviar para revisão" },
-    { next: "APROVADO", label: "Aprovar" },
+    { next: "EM_REVISAO", label: "Enviar para revisão", variant: "caution" },
+    { next: "APROVADO", label: "Aprovar", variant: "safety" },
   ],
   EM_REVISAO: [
-    { next: "APROVADO", label: "Aprovar" },
-    { next: "RASCUNHO", label: "Voltar a rascunho" },
+    { next: "APROVADO", label: "Aprovar", variant: "safety" },
+    { next: "RASCUNHO", label: "Voltar a rascunho", variant: "outline" },
   ],
-  APROVADO: [{ next: "VENCIDO", label: "Marcar vencido" }],
-  VENCIDO: [{ next: "RASCUNHO", label: "Reabrir como rascunho" }],
+  APROVADO: [{ next: "VENCIDO", label: "Marcar vencido", variant: "danger" }],
+  VENCIDO: [{ next: "RASCUNHO", label: "Reabrir como rascunho", variant: "outline" }],
 };
 
 export function DocumentStatusActions({
@@ -64,8 +67,7 @@ export function DocumentStatusActions({
             key={a.next}
             type="button"
             size="sm"
-            variant={a.next === "APROVADO" ? "default" : "outline"}
-            className={a.next === "APROVADO" ? "bg-sgs-700 hover:bg-sgs-800" : ""}
+            variant={a.variant}
             disabled={loading}
             onClick={() => mudar(a.next!)}
           >
