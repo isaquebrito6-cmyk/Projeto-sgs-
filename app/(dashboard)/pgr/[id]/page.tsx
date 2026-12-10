@@ -10,6 +10,7 @@ import { PGRPlanoAcao } from "@/components/pgr-plano-acao";
 import { SyncPGRButton } from "@/components/sync-pgr-button";
 import { formatDate, formatCNPJ } from "@/lib/utils";
 import { STATUS_DOCUMENTO_LABELS } from "@/types";
+import { DocumentStatusActions } from "@/components/document-status-actions";
 
 const statusColor: Record<string, string> = {
   RASCUNHO: "bg-slate-100 text-slate-700",
@@ -58,7 +59,8 @@ export default async function PGRDetailPage({
             </p>
           </div>
         </div>
-        <div className="flex gap-2 flex-wrap">
+        <div className="flex gap-2 flex-wrap items-center">
+          <DocumentStatusActions tipo="pgr" id={id} status={pgr.status} />
           <Link href={`/pgr/${id}/documento`} target="_blank">
             <Button className="bg-sgs-700 hover:bg-sgs-800">
               <Printer className="w-4 h-4" />
