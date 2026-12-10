@@ -195,7 +195,6 @@ export async function createPCMSO(data: PCMSOFormData) {
       }
     }
   } else {
-    // Sem PGR: quadro clínico mínimo NR-7
     for (const ex of [
       { nomeExame: "Exame Clínico Ocupacional", tipo: "Admissional", periodicidade: "—" },
       {
@@ -244,5 +243,27 @@ export async function removeExamePCMSO(id: string, pcmsoId: string) {
 
   await prisma.examePCMSO.delete({ where: { id } });
   revalidatePath(`/pcmso/${pcmsoId}`);
+  return { success: true };
+}
+
+export async function updatePCMSOStatus(id: string, status: string) {
+  const user = await requireUser();
+  const pcmso = await prisma.pCMSO.findUnique({ where: { id } });
+  if (!pcmso) return { error: "PCMSO não encontrado." };
+  assertEmpresaAccess(user, pcmso.empresaId);
+
+  const allowed = ["RASCUNHO", "EM_REVISAO", "APROVADO", "VENCIDO"];
+  if (!allowed.includes(status)) return { error: "Status inválido." };
+
+  await prisma.pCMSO.update({
+    where: { id },
+    data: {
+      status: status as "RASCUNHO" | "EM_REVISAO" | "APROVADO" | "VENCIDO",
+      ...(status === "APROVADO" ? { dataRevisao: new Date() } : {}),
+    },
+  });
+
+  revalidatePath("/pcmso");
+  revalidatePath(`/pcmso/${id}`);
   return { success: true };
 }
