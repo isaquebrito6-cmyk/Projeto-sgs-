@@ -8,6 +8,7 @@ import { PCMSOExames } from "@/components/pcmso-exames";
 import { formatDate, formatCNPJ } from "@/lib/utils";
 import { STATUS_DOCUMENTO_LABELS, TIPO_RISCO_LABELS } from "@/types";
 import { labelGrauRisco } from "@/lib/pgr-nr1";
+import { DocumentStatusActions } from "@/components/document-status-actions";
 
 export default async function PCMSODetailPage({
   params,
@@ -40,7 +41,8 @@ export default async function PCMSODetailPage({
             </span>
           </div>
         </div>
-        <div className="flex gap-2 flex-wrap">
+        <div className="flex gap-2 flex-wrap items-center">
+          <DocumentStatusActions tipo="pcmso" id={id} status={pcmso.status} />
           <Link href={`/pcmso/${id}/documento`} target="_blank">
             <Button className="bg-sgs-700 hover:bg-sgs-800">
               <Printer className="w-4 h-4" />

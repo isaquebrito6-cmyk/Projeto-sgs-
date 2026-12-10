@@ -23,6 +23,7 @@ import {
   ListChecks,
   HardHat,
   MessageSquare,
+  KeyRound,
 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { cn } from "@/lib/utils";
@@ -111,7 +112,7 @@ export default function DashboardLayout({
           </button>
         </div>
 
-        <nav className="p-3 space-y-1 overflow-y-auto flex-1 pb-28">
+        <nav className="p-3 space-y-1 overflow-y-auto flex-1 pb-36">
           {navItems.map((item) => {
             const isActive =
               pathname === item.href ||
@@ -140,6 +141,19 @@ export default function DashboardLayout({
             {session?.user?.email}
             {role ? ` · ${role}` : ""}
           </p>
+          <Link
+            href="/conta/senha"
+            onClick={() => setSidebarOpen(false)}
+            className={cn(
+              "flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
+              pathname.startsWith("/conta")
+                ? "bg-sgs-100 text-sgs-800"
+                : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+            )}
+          >
+            <KeyRound className="w-4 h-4" />
+            Alterar senha
+          </Link>
           <InstallAppButton className="w-full" />
           <button
             onClick={() => signOut({ callbackUrl: "/login" })}
