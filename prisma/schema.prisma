@@ -104,6 +104,9 @@ model Empresa {
   permissoesTrabalho   PermissaoTrabalho[]
   pets                 PET[]
   ppps                 PPP[]
+  epis                 EPI[]
+  entregasEpi          EntregaEPI[]
+  dds                  DDS[]
 }
 
 model Clinica {
@@ -205,6 +208,8 @@ model Colaborador {
   permissoesTrabalho       PermissaoTrabalho[]
   pets                     PET[]
   ppps                     PPP[]
+  entregasEpi              EntregaEPI[]
+  ddsParticipacoes         DDSParticipante[]
 
   @@unique([empresaId, cpf])
 }
@@ -420,6 +425,7 @@ model ASO {
   id                    String   @id @default(cuid())
   numero                String?
   dataEmissao           DateTime @default(now())
+  dataValidade          DateTime?
   dataExame             DateTime?
   razaoSocialEmpresa    String
   cnpjEmpresa           String
@@ -503,8 +509,6 @@ model MaterialTreinamento {
   @@unique([empresaId, catalogoId])
 }
 
-// ==================== CAT / PT / PET / PPP ====================
-
 enum TipoCAT {
   INICIAL
   REABERTURA
@@ -518,7 +522,6 @@ enum StatusOperacional {
   CANCELADO
 }
 
-/// Comunicação de Acidente de Trabalho (INSS / eSocial)
 model CAT {
   id                String           @id @default(cuid())
   tipo              TipoCAT          @default(INICIAL)
@@ -552,7 +555,6 @@ enum TipoPermissao {
   PT_OUTRA
 }
 
-/// Permissão de Trabalho (PT)
 model PermissaoTrabalho {
   id              String           @id @default(cuid())
   numero          String?
@@ -577,7 +579,6 @@ model PermissaoTrabalho {
   colaboradorId String?
 }
 
-/// Permissão de Entrada e Trabalho — espaço confinado (NR-33)
 model PET {
   id                    String            @id @default(cuid())
   numero                String?
@@ -609,7 +610,6 @@ model PET {
   colaboradorId String?
 }
 
-/// Perfil Profissiográfico Previdenciário (base para emissão / arquivo)
 model PPP {
   id                 String   @id @default(cuid())
   status             StatusOperacional @default(RASCUNHO)
@@ -650,4 +650,74 @@ model PPPPeriodo {
 
   ppp   PPP    @relation(fields: [pppId], references: [id], onDelete: Cascade)
   pppId String
+}
+
+// ==================== EPI (NR-6) ====================
+
+model EPI {
+  id          String   @id @default(cuid())
+  nome        String
+  ca          String?
+  tipo        String?
+  fabricante  String?
+  validadeCA  DateTime?
+  estoque     Int      @default(0)
+  observacoes String?
+  ativo       Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  empresa   Empresa @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  empresaId String
+  entregas  EntregaEPI[]
+}
+
+model EntregaEPI {
+  id              String   @id @default(cuid())
+  dataEntrega     DateTime @default(now())
+  quantidade      Int      @default(1)
+  dataDevolucao   DateTime?
+  assinatura      String?
+  observacoes     String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  empresa       Empresa     @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  empresaId     String
+  epi           EPI         @relation(fields: [epiId], references: [id], onDelete: Cascade)
+  epiId         String
+  colaborador   Colaborador @relation(fields: [colaboradorId], references: [id], onDelete: Cascade)
+  colaboradorId String
+}
+
+// ==================== DDS ====================
+
+model DDS {
+  id             String   @id @default(cuid())
+  tema           String
+  dataRealizacao DateTime @default(now())
+  duracaoMinutos Int?
+  local          String?
+  responsavel    String?
+  conteudo       String?  @db.Text
+  observacoes    String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  empresa       Empresa @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  empresaId     String
+  participantes DDSParticipante[]
+}
+
+model DDSParticipante {
+  id        String  @id @default(cuid())
+  presente  Boolean @default(true)
+  assinatura String?
+
+  dds           DDS         @relation(fields: [ddsId], references: [id], onDelete: Cascade)
+  ddsId         String
+  colaborador   Colaborador @relation(fields: [colaboradorId], references: [id], onDelete: Cascade)
+  colaboradorId String
+
+  @@unique([ddsId, colaboradorId])
 }
