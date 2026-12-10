@@ -8,7 +8,6 @@ export const authConfig = {
   },
   session: {
     strategy: "jwt",
-    // Sessão expira em 8h de inatividade relativa (JWT maxAge)
     maxAge: 8 * 60 * 60,
   },
   trustHost: true,
@@ -29,15 +28,17 @@ export const authConfig = {
         return Response.redirect(new URL("/dashboard", nextUrl));
       }
 
-      // Bloqueio básico por papel (defesa em profundidade; actions também checam)
       if (isLoggedIn && auth?.user) {
         const role = (auth.user as { role?: string }).role || "EMPRESA";
         if (role === "CLINICA" || role === "MEDICO") {
           const blockedPrefixes = [
             "/colaboradores",
+            "/inventario",
             "/pgr",
             "/pcmso",
             "/treinamentos",
+            "/epi",
+            "/dds",
             "/cat",
             "/pt",
             "/pet",
@@ -46,12 +47,6 @@ export const authConfig = {
           ];
           if (blockedPrefixes.some((p) => pathname === p || pathname.startsWith(`${p}/`))) {
             return Response.redirect(new URL("/exames", nextUrl));
-          }
-        }
-        if (role === "EMPRESA") {
-          if (pathname === "/clinicas" || pathname.startsWith("/clinicas/")) {
-            // empresa pode ver lista de clínicas para encaminhar exame — permitir leitura
-            // criação continua restrita nas actions
           }
         }
       }
@@ -69,7 +64,6 @@ export const authConfig = {
         token.empresaId = u.empresaId ?? null;
         token.clinicaId = u.clinicaId ?? null;
       }
-      // Marca tempo para eventual revalidação de claims no auth.ts (session callback)
       if (trigger === "signIn" || trigger === "signUp") {
         token.claimsCheckedAt = Date.now();
       }

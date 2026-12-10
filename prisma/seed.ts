@@ -36,9 +36,13 @@ async function main() {
     },
   });
 
-  console.log("Admin principal:", adminPrincipal.email);
-  console.log("Admin demo:", adminDemo.email);
-  console.log("Senha:", password);
+  console.log("Seed OK — admin principal:", adminPrincipal.email);
+  console.log("Seed OK — admin demo:", adminDemo.email);
+  if (process.env.BOOTSTRAP_PASSWORD) {
+    console.log("Senha definida via BOOTSTRAP_PASSWORD (não exibida).");
+  } else {
+    console.log("Senha padrão de bootstrap em uso (altere após o primeiro acesso).");
+  }
 }
 
 main()

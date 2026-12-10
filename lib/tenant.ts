@@ -27,24 +27,20 @@ export function isAdmin(user: SessionUser) {
  * - ADMIN: undefined = sem filtro (vê tudo)
  * - EMPRESA: só a empresa vinculada
  * - CLINICA/MEDICO: "__none__" = não vê listas globais de empresa/colaboradores
- *   (acesso pontual via solicitações da própria clínica)
  */
 export function empresaIdFilter(user: SessionUser): string | undefined {
   if (isAdmin(user)) return undefined;
   if (user.role === "EMPRESA") {
     return user.empresaId?.trim() || "__none__";
   }
-  // Clínica e médico não enxergam o cadastro global de empresas/colaboradores
   return "__none__";
 }
 
-/** Clínica: ADMIN vê tudo; CLINICA/MEDICO só a sua */
 export function clinicaIdFilter(user: SessionUser): string | undefined {
   if (isAdmin(user)) return undefined;
   if (user.role === "CLINICA" || user.role === "MEDICO") {
     return user.clinicaId?.trim() || "__none__";
   }
-  // Empresa não lista clínicas “de todos” — só as que escolher no formulário (sem filtro global de dados clínicos)
   return undefined;
 }
 
@@ -66,7 +62,6 @@ export function assertClinicaAccess(user: SessionUser, clinicaId: string) {
   throw new Error("Acesso negado a esta clínica.");
 }
 
-/** Cadastro master de empresas/clínicas — só ADMIN */
 export function canManageCatalog(user: SessionUser) {
   return isAdmin(user);
 }
@@ -80,10 +75,13 @@ export function allowedNavHrefs(role: Role): string[] {
         "/empresas",
         "/clinicas",
         "/colaboradores",
+        "/inventario",
         "/pgr",
         "/pcmso",
         "/exames",
         "/treinamentos",
+        "/epi",
+        "/dds",
         "/cat",
         "/pt",
         "/pet",
@@ -94,10 +92,13 @@ export function allowedNavHrefs(role: Role): string[] {
         "/dashboard",
         "/empresas",
         "/colaboradores",
+        "/inventario",
         "/pgr",
         "/pcmso",
         "/exames",
         "/treinamentos",
+        "/epi",
+        "/dds",
         "/cat",
         "/pt",
         "/pet",
@@ -114,7 +115,6 @@ export function allowedNavHrefs(role: Role): string[] {
 export function canAccessPath(user: SessionUser, pathname: string): boolean {
   if (isAdmin(user)) return true;
   const allowed = allowedNavHrefs(user.role);
-  // permite subrotas (ex. /colaboradores/xyz)
   return allowed.some(
     (href) => pathname === href || pathname.startsWith(`${href}/`)
   );
