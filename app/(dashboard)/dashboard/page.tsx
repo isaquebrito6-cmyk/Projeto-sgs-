@@ -11,6 +11,8 @@ import {
   Stethoscope,
   Cake,
   Award,
+  HardHat,
+  GraduationCap,
 } from "lucide-react";
 import { auth } from "@/auth";
 import { prisma, testDatabase } from "@/lib/prisma";
@@ -20,10 +22,18 @@ import {
   calcularAvisosAniversario,
   labelAntecedencia,
 } from "@/lib/aniversarios";
+import {
+  type AlertaVencimento,
+  diasAte,
+  labelDias,
+  severidadePorDias,
+} from "@/lib/vencimentos";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { cn } from "@/lib/utils";
+import { cn, formatDate } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
+
+const JANELA_DIAS = 45;
 
 export default async function DashboardPage() {
   const session = await auth();
@@ -37,6 +47,7 @@ export default async function DashboardPage() {
   let dbOk = true;
   let dbMessage = "";
   let avisos: ReturnType<typeof calcularAvisosAniversario> = [];
+  let alertas: AlertaVencimento[] = [];
 
   const dbTest = await testDatabase();
   dbOk = dbTest.ok;
@@ -54,7 +65,10 @@ export default async function DashboardPage() {
         ? { ativo: true as const, empresaId: scopedEmpresa }
         : { ativo: true as const };
 
-      const [e, c, p, a, cl, pc, listaColab] = await Promise.all([
+      const limite = new Date();
+      limite.setDate(limite.getDate() + JANELA_DIAS);
+
+      const [e, c, p, a, cl, pc, listaColab, treinamentos, asos, epis] = await Promise.all([
         prisma.empresa.count({ where: empresaWhere }),
         prisma.colaborador.count({ where: colabWhere }),
         prisma.pGR.count({
@@ -93,6 +107,62 @@ export default async function DashboardPage() {
           },
           take: 2000,
         }),
+        prisma.treinamento.findMany({
+          where: {
+            validade: { not: null, lte: limite },
+            ...(scopedEmpresa ? { empresaId: scopedEmpresa } : {}),
+          },
+          orderBy: { validade: "asc" },
+          take: 30,
+          select: {
+            id: true,
+            titulo: true,
+            tipo: true,
+            validade: true,
+            empresa: { select: { nomeFantasia: true, razaoSocial: true } },
+          },
+        }),
+        prisma.aSO.findMany({
+          where: {
+            OR: [
+              { dataValidade: { not: null, lte: limite } },
+              // sem dataValidade: considera 12 meses após emissão
+              {
+                dataValidade: null,
+                dataEmissao: {
+                  lte: new Date(Date.now() - 320 * 24 * 60 * 60 * 1000),
+                },
+              },
+            ],
+            ...(scopedEmpresa
+              ? { colaborador: { empresaId: scopedEmpresa } }
+              : {}),
+          },
+          orderBy: { dataEmissao: "asc" },
+          take: 30,
+          select: {
+            id: true,
+            nomeColaborador: true,
+            dataEmissao: true,
+            dataValidade: true,
+            solicitacaoId: true,
+          },
+        }),
+        prisma.ePI.findMany({
+          where: {
+            ativo: true,
+            validadeCA: { not: null, lte: limite },
+            ...(scopedEmpresa ? { empresaId: scopedEmpresa } : {}),
+          },
+          orderBy: { validadeCA: "asc" },
+          take: 20,
+          select: {
+            id: true,
+            nome: true,
+            ca: true,
+            validadeCA: true,
+          },
+        }),
       ]);
 
       empresas = e;
@@ -102,6 +172,59 @@ export default async function DashboardPage() {
       clinicas = cl;
       pcmso = pc;
       avisos = calcularAvisosAniversario(listaColab, ANTECEDENCIA_DIAS);
+
+      const lista: AlertaVencimento[] = [];
+
+      for (const t of treinamentos) {
+        if (!t.validade) continue;
+        const dias = diasAte(t.validade);
+        lista.push({
+          id: `tr-${t.id}`,
+          tipo: "TREINAMENTO",
+          titulo: t.titulo,
+          detalhe: `${t.tipo} · ${t.empresa.nomeFantasia || t.empresa.razaoSocial}`,
+          dataRef: t.validade,
+          dias,
+          href: `/treinamentos/${t.id}`,
+          severidade: severidadePorDias(dias),
+        });
+      }
+
+      for (const aso of asos) {
+        const ref =
+          aso.dataValidade ||
+          new Date(aso.dataEmissao.getTime() + 365 * 24 * 60 * 60 * 1000);
+        const dias = diasAte(ref);
+        if (dias > JANELA_DIAS) continue;
+        lista.push({
+          id: `aso-${aso.id}`,
+          tipo: "ASO",
+          titulo: `ASO — ${aso.nomeColaborador}`,
+          detalhe: `Emissão ${formatDate(aso.dataEmissao)}`,
+          dataRef: ref,
+          dias,
+          href: `/exames/${aso.solicitacaoId}/aso`,
+          severidade: severidadePorDias(dias),
+        });
+      }
+
+      for (const epi of epis) {
+        if (!epi.validadeCA) continue;
+        const dias = diasAte(epi.validadeCA);
+        lista.push({
+          id: `epi-${epi.id}`,
+          tipo: "EPI_CA",
+          titulo: epi.nome,
+          detalhe: epi.ca ? `CA ${epi.ca}` : "Certificado de Aprovação",
+          dataRef: epi.validadeCA,
+          dias,
+          href: "/epi",
+          severidade: severidadePorDias(dias),
+        });
+      }
+
+      lista.sort((a, b) => a.dias - b.dias);
+      alertas = lista.slice(0, 40);
     } catch {
       dbOk = false;
       dbMessage = "Falha ao ler tabelas. Rode Redeploy para criar o schema (prisma db push).";
@@ -140,7 +263,8 @@ export default async function DashboardPage() {
   ];
 
   const hoje = avisos.filter((a) => a.dias === 0);
-  const proximos = avisos.filter((a) => a.dias > 0);
+  const vencidos = alertas.filter((a) => a.severidade === "vencido");
+  const urgentes = alertas.filter((a) => a.severidade === "urgente");
 
   return (
     <div className="space-y-8">
@@ -160,7 +284,88 @@ export default async function DashboardPage() {
         </div>
       )}
 
-      {/* Aniversários em destaque */}
+      {/* Vencimentos */}
+      {dbOk && alertas.length > 0 && (
+        <Card className="border-2 border-amber-300 bg-gradient-to-br from-amber-50 to-white">
+          <CardHeader className="pb-2">
+            <CardTitle className="flex items-center gap-2 text-lg flex-wrap">
+              <AlertTriangle className="w-5 h-5 text-amber-600" />
+              Vencimentos e alertas
+              {vencidos.length > 0 && (
+                <span className="rounded-full bg-red-600 px-2 py-0.5 text-xs font-bold text-white">
+                  {vencidos.length} vencido(s)
+                </span>
+              )}
+              {urgentes.length > 0 && (
+                <span className="rounded-full bg-amber-500 px-2 py-0.5 text-xs font-bold text-white">
+                  {urgentes.length} em até 15 dias
+                </span>
+              )}
+            </CardTitle>
+            <CardDescription>
+              ASO, treinamentos e validade de CA (EPI) nos próximos {JANELA_DIAS} dias
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-2 max-h-80 overflow-y-auto">
+            {alertas.map((al) => (
+              <Link
+                key={al.id}
+                href={al.href}
+                className={cn(
+                  "flex items-center gap-3 rounded-lg border px-3 py-2.5 text-sm transition hover:shadow-sm",
+                  al.severidade === "vencido"
+                    ? "border-red-300 bg-red-50"
+                    : al.severidade === "urgente"
+                      ? "border-amber-300 bg-amber-50"
+                      : "border-slate-200 bg-white"
+                )}
+              >
+                <div
+                  className={cn(
+                    "flex h-9 w-9 shrink-0 items-center justify-center rounded-full",
+                    al.tipo === "ASO"
+                      ? "bg-emerald-100 text-emerald-700"
+                      : al.tipo === "TREINAMENTO"
+                        ? "bg-violet-100 text-violet-700"
+                        : "bg-orange-100 text-orange-700"
+                  )}
+                >
+                  {al.tipo === "ASO" ? (
+                    <Stethoscope className="w-4 h-4" />
+                  ) : al.tipo === "TREINAMENTO" ? (
+                    <GraduationCap className="w-4 h-4" />
+                  ) : (
+                    <HardHat className="w-4 h-4" />
+                  )}
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="font-medium text-slate-900 truncate">{al.titulo}</p>
+                  <p className="text-xs text-slate-500 truncate">{al.detalhe}</p>
+                </div>
+                <span
+                  className={cn(
+                    "shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold",
+                    al.severidade === "vencido"
+                      ? "bg-red-600 text-white"
+                      : al.severidade === "urgente"
+                        ? "bg-amber-500 text-white"
+                        : "bg-slate-100 text-slate-700"
+                  )}
+                >
+                  {labelDias(al.dias)}
+                </span>
+              </Link>
+            ))}
+          </CardContent>
+        </Card>
+      )}
+
+      {dbOk && alertas.length === 0 && (
+        <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900">
+          Nenhum vencimento de ASO, treinamento ou CA nos próximos {JANELA_DIAS} dias.
+        </div>
+      )}
+
       {dbOk && avisos.length > 0 && (
         <Card
           className={cn(
@@ -183,7 +388,7 @@ export default async function DashboardPage() {
               )}
             </CardTitle>
             <CardDescription>
-              Idade e tempo de empresa — avisos com até {ANTECEDENCIA_DIAS} dias de antecedência
+              Idade e tempo de empresa — até {ANTECEDENCIA_DIAS} dias de antecedência
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-3">
@@ -233,36 +438,23 @@ export default async function DashboardPage() {
                       <span className="text-slate-400"> · {a.dataLabel}</span>
                     </p>
                   </div>
-                  <div className="shrink-0 text-right">
-                    <span
-                      className={cn(
-                        "inline-block rounded-full px-2.5 py-1 text-xs font-bold",
-                        isHoje
-                          ? "bg-pink-500 text-white"
-                          : a.dias === 1
-                            ? "bg-amber-400 text-amber-950"
-                            : "bg-slate-100 text-slate-700"
-                      )}
-                    >
-                      {labelAntecedencia(a.dias)}
-                    </span>
-                  </div>
+                  <span
+                    className={cn(
+                      "inline-block rounded-full px-2.5 py-1 text-xs font-bold",
+                      isHoje
+                        ? "bg-pink-500 text-white"
+                        : a.dias === 1
+                          ? "bg-amber-400 text-amber-950"
+                          : "bg-slate-100 text-slate-700"
+                    )}
+                  >
+                    {labelAntecedencia(a.dias)}
+                  </span>
                 </Link>
               );
             })}
-            {proximos.length === 0 && hoje.length > 0 && (
-              <p className="text-xs text-slate-500">Nenhum outro aniversário nos próximos {ANTECEDENCIA_DIAS} dias.</p>
-            )}
           </CardContent>
         </Card>
-      )}
-
-      {dbOk && avisos.length === 0 && (
-        <div className="rounded-lg border border-dashed border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-500">
-          Nenhum aniversário de idade ou de empresa nos próximos {ANTECEDENCIA_DIAS} dias. Cadastre{" "}
-          <strong>data de nascimento</strong> e <strong>admissão</strong> nos colaboradores para
-          ativar os avisos.
-        </div>
       )}
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
@@ -331,8 +523,12 @@ export default async function DashboardPage() {
               {[
                 { href: "/empresas/nova", label: "Nova empresa" },
                 { href: "/colaboradores/novo", label: "Novo colaborador" },
+                { href: "/inventario", label: "Inventário de riscos" },
                 { href: "/pgr/novo", label: "Criar PGR" },
                 { href: "/exames/nova", label: "Solicitar exame" },
+                { href: "/epi", label: "EPI / entrega" },
+                { href: "/dds", label: "Registrar DDS" },
+                { href: "/treinamentos", label: "Treinamentos" },
               ].map((action) => (
                 <Link
                   key={action.href}
