@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { getPGR } from "@/app/actions/pgr";
 import { PrintButton } from "@/components/print-button";
 import { labelGrauRisco } from "@/lib/pgr-nr1";
+import { PGRBlocoNR9 } from "@/components/pgr-bloco-nr9";
 import { formatCNPJ, formatDate } from "@/lib/utils";
 import { TIPO_RISCO_LABELS, NIVEL_RISCO_LABELS } from "@/types";
 
@@ -37,7 +38,7 @@ export default async function PGRDocumentoPage({
             PROGRAMA DE GERENCIAMENTO DE RISCOS — PGR
           </h1>
           <p className="text-sm mt-1 opacity-90">
-            Norma Regulamentadora NR-1 (GRO/PGR) · Ministério do Trabalho e Emprego
+            NR-1 (GRO/PGR) · NR-9 (agentes físicos, químicos e biológicos) · MTE
           </p>
           <p className="text-xs mt-1 opacity-75">
             {pgr.titulo} · Versão {pgr.versao} · {formatDate(pgr.dataElaboracao)}
@@ -109,16 +110,18 @@ export default async function PGRDocumentoPage({
 
         <section className="px-6 py-5 border-b border-slate-300">
           <h2 className="font-bold text-sm uppercase tracking-wide border-b border-slate-300 pb-1 mb-3">
-            4. Metodologia de avaliação (NR-1)
+            4. Metodologia de avaliação (NR-1 · integração NR-9)
           </h2>
           <pre className="text-xs sm:text-sm whitespace-pre-wrap font-sans leading-relaxed">
             {pgr.metodologiaAvaliacao || "—"}
           </pre>
         </section>
 
+        <PGRBlocoNR9 />
+
         <section className="px-6 py-5 border-b border-slate-300 break-page">
           <h2 className="font-bold text-sm uppercase tracking-wide border-b border-slate-300 pb-1 mb-3">
-            5. Inventário de riscos ocupacionais (NR-1 item 1.5.7.3)
+            5. Inventário de riscos ocupacionais (NR-1 item 1.5.7.3 · agentes físicos/químicos/biológicos: NR-9)
           </h2>
           {pgr.inventarioItens.length === 0 ? (
             <p className="text-sm text-slate-600">Inventário ainda não preenchido.</p>
@@ -143,17 +146,18 @@ export default async function PGRDocumentoPage({
                       <td className="p-1.5 font-medium">{item.risco.nome}</td>
                       <td className="p-1.5">{TIPO_RISCO_LABELS[item.risco.tipo]}</td>
                       <td className="p-1.5">
-                        {[item.setorNome, item.gheNome, item.funcaoNome].filter(Boolean).join(" / ") ||
-                          "—"}
+                        {[item.setorNome, item.gheNome ? `GHE: ${item.gheNome}` : null, item.funcaoNome]
+                          .filter(Boolean)
+                          .join(" · ") || "—"}
                       </td>
                       <td className="p-1.5">{item.fonteGeradora || "—"}</td>
                       <td className="p-1.5">{item.numeroExpostos ?? "—"}</td>
                       <td className="p-1.5">
-                        {item.probabilidade != null && item.severidade != null
+                        {item.probabilidade && item.severidade
                           ? `${item.probabilidade}×${item.severidade}`
                           : "—"}
                       </td>
-                      <td className="p-1.5 font-semibold">
+                      <td className="p-1.5">
                         {item.nivelRisco ? NIVEL_RISCO_LABELS[item.nivelRisco] : "—"}
                       </td>
                       <td className="p-1.5">{item.medidasExistentes || "—"}</td>
@@ -170,51 +174,56 @@ export default async function PGRDocumentoPage({
             6. Plano de ação
           </h2>
           {pgr.planoAcaoItens.length === 0 ? (
-            <p className="text-sm text-slate-600">Nenhuma ação cadastrada.</p>
+            <p className="text-sm text-slate-600">Plano de ação ainda não preenchido.</p>
           ) : (
-            <ol className="list-decimal pl-5 space-y-2 text-sm">
-              {pgr.planoAcaoItens.map((a) => (
-                <li key={a.id}>
-                  <strong>{a.descricaoAcao}</strong>
-                  {a.riscoRelacionado && (
-                    <span className="text-slate-600"> — risco: {a.riscoRelacionado}</span>
-                  )}
-                  <span className="block text-xs text-slate-500">
-                    Prioridade: {a.prioridade || "—"} · Status: {a.status}
-                    {a.responsavel ? ` · Resp.: ${a.responsavel}` : ""}
-                    {a.prazo ? ` · Prazo: ${formatDate(a.prazo)}` : ""}
-                  </span>
-                </li>
-              ))}
-            </ol>
+            <div className="overflow-x-auto">
+              <table className="w-full text-[11px] border-collapse">
+                <thead>
+                  <tr className="bg-slate-100 border-b-2 border-slate-400 text-left">
+                    <th className="p-1.5">Ação</th>
+                    <th className="p-1.5">Responsável</th>
+                    <th className="p-1.5">Prazo</th>
+                    <th className="p-1.5">Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {pgr.planoAcaoItens.map((item) => (
+                    <tr key={item.id} className="border-b border-slate-200">
+                      <td className="p-1.5">{item.acao || item.descricao || "—"}</td>
+                      <td className="p-1.5">{item.responsavel || "—"}</td>
+                      <td className="p-1.5">
+                        {item.prazo ? formatDate(item.prazo) : "—"}
+                      </td>
+                      <td className="p-1.5">{item.status || "—"}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           )}
         </section>
 
         <section className="px-6 py-5">
           <h2 className="font-bold text-sm uppercase tracking-wide border-b border-slate-300 pb-1 mb-3">
-            7. Responsável pela elaboração
+            7. Responsáveis e assinaturas
           </h2>
-          <div className="grid sm:grid-cols-2 gap-6 text-sm mt-4">
-            <div>
-              <p><strong>Nome:</strong> {pgr.elaboradorNome || "_______________________________"}</p>
-              <p><strong>Registro:</strong> {pgr.elaboradorRegistro || "_______________________________"}</p>
-              <div className="mt-10 border-t border-slate-800 w-48 pt-1 text-xs text-slate-500">
-                Assinatura
-              </div>
+          <div className="grid sm:grid-cols-2 gap-8 mt-8 text-sm">
+            <div className="text-center">
+              <div className="border-b border-slate-800 mb-2 h-12" />
+              <p className="font-medium">{pgr.elaboradorNome || "Elaborador"}</p>
+              <p className="text-xs text-slate-600">{pgr.elaboradorRegistro || "Registro profissional"}</p>
             </div>
-            <div>
-              <p><strong>Data:</strong> {formatDate(pgr.dataElaboracao)}</p>
-              <p className="text-xs text-slate-500 mt-2">
-                Documento gerado pelo SGS com dados cadastrais da empresa, setores, GHE e inventário.
-              </p>
+            <div className="text-center">
+              <div className="border-b border-slate-800 mb-2 h-12" />
+              <p className="font-medium">Responsável pela organização</p>
+              <p className="text-xs text-slate-600">Nome / cargo</p>
             </div>
           </div>
+          <p className="text-[10px] text-slate-500 mt-8 text-center">
+            Documento gerado no âmbito da NR-1 (GRO/PGR), com integração da NR-9 para agentes físicos,
+            químicos e biológicos · Ministério do Trabalho e Emprego
+          </p>
         </section>
-
-        <footer className="border-t border-slate-300 px-6 py-3 text-[10px] text-slate-500 text-center">
-          SGS — Sistema de Gestão em Segurança do Trabalho · PGR conforme NR-1/MTE · Este documento
-          deve ser revisado conforme a norma e validado por profissional legalmente habilitado.
-        </footer>
       </div>
     </div>
   );
