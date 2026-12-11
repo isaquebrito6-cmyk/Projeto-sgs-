@@ -1,5 +1,6 @@
+import { Fragment } from "react";
 import { cn } from "@/lib/utils";
-import { NIVEL_RISCO_LABELS, TIPO_RISCO_LABELS } from "@/types";
+import { NIVEL_RISCO_LABELS } from "@/types";
 import type { NivelRisco, TipoRisco } from "@prisma/client";
 
 export type MatrizItem = {
@@ -28,7 +29,6 @@ function cellBg(p: number, s: number) {
 
 /**
  * Matriz de avaliação qualitativa 5×5 (P × S) — metodologia do PGR (NR-1).
- * Células listam riscos posicionados por probabilidade (eixo Y) e severidade (eixo X).
  */
 export function PGRMatrizRiscos({
   itens,
@@ -95,7 +95,10 @@ export function PGRMatrizRiscos({
       </div>
 
       <div className="overflow-x-auto">
-        <div className="inline-grid gap-1 min-w-[320px]" style={{ gridTemplateColumns: "auto repeat(5, minmax(3.5rem, 1fr))" }}>
+        <div
+          className="inline-grid gap-1 min-w-[320px]"
+          style={{ gridTemplateColumns: "auto repeat(5, minmax(3.5rem, 1fr))" }}
+        >
           <div />
           {[1, 2, 3, 4, 5].map((s) => (
             <div key={`h-${s}`} className="text-center text-[10px] font-bold text-slate-600 pb-1">
@@ -104,11 +107,8 @@ export function PGRMatrizRiscos({
           ))}
 
           {[5, 4, 3, 2, 1].map((p, rowIdx) => (
-            <>
-              <div
-                key={`lab-${p}`}
-                className="flex items-center justify-end pr-1 text-[10px] font-bold text-slate-600"
-              >
+            <Fragment key={`row-${p}`}>
+              <div className="flex items-center justify-end pr-1 text-[10px] font-bold text-slate-600">
                 P{p}
               </div>
               {[1, 2, 3, 4, 5].map((s) => {
@@ -142,7 +142,7 @@ export function PGRMatrizRiscos({
                   </div>
                 );
               })}
-            </>
+            </Fragment>
           ))}
         </div>
         <p className="text-[10px] text-slate-500 mt-2">
@@ -155,10 +155,9 @@ export function PGRMatrizRiscos({
         <div className="rounded-lg border border-violet-200 bg-violet-50/80 px-3 py-2 text-xs text-violet-950">
           <p className="font-semibold">Fatores psicossociais no inventário ({psico.length})</p>
           <p className="mt-1 text-violet-900/90">
-            Conforme NR-1 (1.5.3.1.4) e NR-17: registrados com o mesmo rigor dos demais riscos —
-            descrição concreta ligada à organização do trabalho, avaliação P×S e medidas no plano de
-            ação. Preferir fatores específicos (ex.: sobrecarga de demandas) em vez de rótulos
-            genéricos.
+            Conforme NR-1 (1.5.3.1.4) e NR-17: mesmo rigor dos demais riscos — descrição concreta
+            ligada à organização do trabalho, avaliação P×S e medidas no plano de ação. Preferir
+            fatores específicos (ex.: sobrecarga de demandas) em vez de rótulos genéricos.
           </p>
           <ul className="mt-2 flex flex-wrap gap-1">
             {psico.map((i) => (
