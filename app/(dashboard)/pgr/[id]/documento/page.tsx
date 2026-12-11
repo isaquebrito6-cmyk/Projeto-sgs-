@@ -174,56 +174,53 @@ export default async function PGRDocumentoPage({
             6. Plano de ação
           </h2>
           {pgr.planoAcaoItens.length === 0 ? (
-            <p className="text-sm text-slate-600">Plano de ação ainda não preenchido.</p>
+            <p className="text-sm text-slate-600">Nenhuma ação cadastrada.</p>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-[11px] border-collapse">
-                <thead>
-                  <tr className="bg-slate-100 border-b-2 border-slate-400 text-left">
-                    <th className="p-1.5">Ação</th>
-                    <th className="p-1.5">Responsável</th>
-                    <th className="p-1.5">Prazo</th>
-                    <th className="p-1.5">Status</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {pgr.planoAcaoItens.map((item) => (
-                    <tr key={item.id} className="border-b border-slate-200">
-                      <td className="p-1.5">{item.acao || item.descricao || "—"}</td>
-                      <td className="p-1.5">{item.responsavel || "—"}</td>
-                      <td className="p-1.5">
-                        {item.prazo ? formatDate(item.prazo) : "—"}
-                      </td>
-                      <td className="p-1.5">{item.status || "—"}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <ol className="list-decimal pl-5 space-y-2 text-sm">
+              {pgr.planoAcaoItens.map((a) => (
+                <li key={a.id}>
+                  <strong>{a.descricaoAcao}</strong>
+                  {a.riscoRelacionado && (
+                    <span className="text-slate-600"> — risco: {a.riscoRelacionado}</span>
+                  )}
+                  <span className="block text-xs text-slate-500">
+                    Prioridade: {a.prioridade || "—"} · Status: {a.status}
+                    {a.responsavel ? ` · Resp.: ${a.responsavel}` : ""}
+                    {a.prazo ? ` · Prazo: ${formatDate(a.prazo)}` : ""}
+                  </span>
+                </li>
+              ))}
+            </ol>
           )}
         </section>
 
         <section className="px-6 py-5">
           <h2 className="font-bold text-sm uppercase tracking-wide border-b border-slate-300 pb-1 mb-3">
-            7. Responsáveis e assinaturas
+            7. Responsável pela elaboração
           </h2>
-          <div className="grid sm:grid-cols-2 gap-8 mt-8 text-sm">
-            <div className="text-center">
-              <div className="border-b border-slate-800 mb-2 h-12" />
-              <p className="font-medium">{pgr.elaboradorNome || "Elaborador"}</p>
-              <p className="text-xs text-slate-600">{pgr.elaboradorRegistro || "Registro profissional"}</p>
+          <div className="grid sm:grid-cols-2 gap-6 text-sm mt-4">
+            <div>
+              <p><strong>Nome:</strong> {pgr.elaboradorNome || "_______________________________"}</p>
+              <p><strong>Registro:</strong> {pgr.elaboradorRegistro || "_______________________________"}</p>
+              <div className="mt-10 border-t border-slate-800 w-48 pt-1 text-xs text-slate-500">
+                Assinatura
+              </div>
             </div>
-            <div className="text-center">
-              <div className="border-b border-slate-800 mb-2 h-12" />
-              <p className="font-medium">Responsável pela organização</p>
-              <p className="text-xs text-slate-600">Nome / cargo</p>
+            <div>
+              <p><strong>Data:</strong> {formatDate(pgr.dataElaboracao)}</p>
+              <p className="text-xs text-slate-500 mt-2">
+                Documento gerado no âmbito da NR-1 (GRO/PGR), com integração da NR-9 para agentes
+                físicos, químicos e biológicos · MTE.
+              </p>
             </div>
           </div>
-          <p className="text-[10px] text-slate-500 mt-8 text-center">
-            Documento gerado no âmbito da NR-1 (GRO/PGR), com integração da NR-9 para agentes físicos,
-            químicos e biológicos · Ministério do Trabalho e Emprego
-          </p>
         </section>
+
+        <footer className="border-t border-slate-300 px-6 py-3 text-[10px] text-slate-500 text-center">
+          SGS — Sistema de Gestão em Segurança do Trabalho · PGR conforme NR-1 e NR-9/MTE · Este
+          documento deve ser revisado conforme as normas e validado por profissional legalmente
+          habilitado.
+        </footer>
       </div>
     </div>
   );
