@@ -1,6 +1,7 @@
 /**
  * Montagem de textos do PGR alinhados à NR-1 (GRO/PGR) — MTE.
  * Conteúdo mínimo do inventário: 1.5.7.3.2
+ * Fatores psicossociais: 1.5.3.1.4 + NR-17 (1.5.3.2.1)
  */
 
 export type EmpresaPGRSnapshot = {
@@ -88,10 +89,12 @@ export function montarCaracterizacaoProcessos(emp: EmpresaPGRSnapshot): string {
 export function metodologiaAvaliacaoPadraoNR1(): string {
   return [
     "Metodologia alinhada ao Gerenciamento de Riscos Ocupacionais (GRO) da NR-1:",
-    "• Identificação de perigos e fatores de risco (físicos, químicos, biológicos, ergonômicos — inclusive psicossociais —, e de acidentes);",
+    "• Identificação de perigos e fatores de risco: físicos, químicos, biológicos, de acidentes e fatores ergonômicos, incluindo fatores de risco psicossociais relacionados ao trabalho (NR-1, 1.5.3.1.4);",
+    "• Consideração das condições de trabalho nos termos da NR-17 (NR-1, 1.5.3.2.1), inclusive organização do trabalho e Avaliação Ergonômica Preliminar (AEP) quando aplicável;",
     "• Avaliação qualitativa com probabilidade (1 a 5) e severidade (1 a 5); nível de risco = P × S;",
     "  – Baixo: ≤ 4; Médio: ≤ 9; Alto: ≤ 16; Muito alto: > 16;",
-    "• Consideração de medidas de prevenção existentes e definição de plano de ação;",
+    "• Fatores psicossociais: descritos de forma concreta e vinculados ao contexto/grupo de exposição (não apenas rótulos genéricos como \"estresse\");",
+    "• Consideração de medidas de prevenção existentes e definição de plano de ação (hierarquia de controles);",
     "• Revisão periódica conforme NR-1 (em regra a cada 2 anos, ou antes em caso de mudanças, acidentes ou ineficácia das medidas).",
     "Quando necessário, complementa-se com avaliações quantitativas (ex.: ruído, agentes químicos) conforme NR aplicável.",
   ].join("\n");
