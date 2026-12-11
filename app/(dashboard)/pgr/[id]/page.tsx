@@ -6,6 +6,7 @@ import { labelGrauRisco } from "@/lib/pgr-nr1";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { PGRInventario } from "@/components/pgr-inventario";
+import { PGRMatrizRiscos } from "@/components/pgr-matriz-riscos";
 import { PGRPlanoAcao } from "@/components/pgr-plano-acao";
 import { SyncPGRButton } from "@/components/sync-pgr-button";
 import { formatDate, formatCNPJ } from "@/lib/utils";
@@ -109,7 +110,7 @@ export default async function PGRDetailPage({
             <span className="text-slate-500">Endereço:</span>{" "}
             {[emp.endereco, emp.cidade, emp.uf, emp.cep].filter(Boolean).join(", ") || "—"}
           </p>
-          <p className="sm:col-span-2">
+          <p className="sm-col-span-2 sm:col-span-2">
             <span className="text-slate-500">Setores / funções / GHE:</span>{" "}
             {setores.length === 0
               ? "nenhum setor — cadastre na empresa"
@@ -125,9 +126,9 @@ export default async function PGRDetailPage({
 
       {pgr.inventarioItens.length === 0 && (
         <div className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
-          Preencha o <strong>inventário de riscos</strong> (obrigatório na NR-1). Use setor, função e
-          GHE já cadastrados. Depois monte o <strong>plano de ação</strong> e gere o{" "}
-          <strong>PCMSO</strong>.
+          Preencha o <strong>inventário de riscos</strong> (obrigatório na NR-1). Inclua fatores{" "}
+          <strong>psicossociais</strong> quando identificados (NR-1 / NR-17). Depois monte o{" "}
+          <strong>plano de ação</strong> e gere o <strong>PCMSO</strong>.
         </div>
       )}
 
@@ -164,6 +165,15 @@ export default async function PGRDetailPage({
               </div>
             )}
           </dl>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-lg">Matriz de riscos e fatores psicossociais</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <PGRMatrizRiscos itens={pgr.inventarioItens} />
         </CardContent>
       </Card>
 
