@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { PrintButton } from "@/components/print-button";
 import { Eraser, PenLine } from "lucide-react";
+import { encodeColaboradorQr, qrImageUrl } from "@/lib/qr-colaborador";
 
 /** Cores NR-26 */
 const NR26 = {
@@ -208,12 +209,10 @@ export function CarteirinhaView({ data }: { data: CarteirinhaData }) {
         </div>
       )}
 
-      {/* ——— CARTEIRINHA ——— */}
       <div
         className="rounded-2xl overflow-hidden shadow-lg bg-white print:shadow-none"
         style={{ border: `3px solid ${NR26.verde}` }}
       >
-        {/* Faixa NR-26 */}
         <div className="flex h-2">
           <div className="flex-1" style={{ background: NR26.vermelho }} />
           <div className="flex-1" style={{ background: NR26.amarelo }} />
@@ -244,6 +243,17 @@ export function CarteirinhaView({ data }: { data: CarteirinhaData }) {
             )}
           </div>
 
+          <div className="flex flex-col items-center gap-1 shrink-0">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={qrImageUrl(encodeColaboradorQr(data.id), 96)}
+              alt="QR do colaborador"
+              className="w-24 h-24 rounded-md border bg-white"
+              style={{ borderColor: NR26.azul }}
+            />
+            <span className="text-[8px] text-slate-400 font-mono leading-none">SGSCOL</span>
+          </div>
+
           <div className="min-w-0 flex-1 space-y-1 text-sm">
             <p className="font-extrabold text-base leading-tight" style={{ color: NR26.preto }}>
               {data.nome}
@@ -271,7 +281,6 @@ export function CarteirinhaView({ data }: { data: CarteirinhaData }) {
           </div>
         </div>
 
-        {/* Máquinas / aptidões */}
         {data.maquinas.length > 0 && (
           <div className="px-4 pb-3">
             <p
@@ -294,7 +303,6 @@ export function CarteirinhaView({ data }: { data: CarteirinhaData }) {
           </div>
         )}
 
-        {/* Chips NR */}
         <div className="px-4 pb-3">
           <p
             className="text-[10px] font-bold uppercase tracking-wide mb-1.5"
@@ -318,7 +326,6 @@ export function CarteirinhaView({ data }: { data: CarteirinhaData }) {
           )}
         </div>
 
-        {/* Chip ASO */}
         <div className="px-4 pb-4">
           <p
             className="text-[10px] font-bold uppercase tracking-wide mb-1.5"
@@ -394,7 +401,7 @@ export function CarteirinhaView({ data }: { data: CarteirinhaData }) {
 
       <p className="text-xs text-slate-500 print:hidden text-center">
         Chips de NR vêm dos treinamentos realizados. ASO vem do último exame. Cadastre treinamentos e
-        ASO para preencher a carteirinha.
+        ASO para preencher a carteirinha. O QR identifica o colaborador na entrega de EPI.
       </p>
     </div>
   );
