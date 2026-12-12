@@ -81,6 +81,49 @@ export async function createEPI(data: EPIFormData) {
   return { success: true, id: epi.id };
 }
 
+export async function updateEPI(id: string, data: EPIFormData) {
+  const user = await requireUser();
+  const existing = await prisma.ePI.findUnique({ where: { id } });
+  if (!existing) return { error: "EPI não encontrado." };
+  assertEmpresaAccess(user, existing.empresaId);
+  if (data.empresaId && data.empresaId !== existing.empresaId) {
+    assertEmpresaAccess(user, data.empresaId);
+  }
+  if (!data.nome.trim()) return { error: "Nome do EPI obrigatório." };
+
+  await prisma.ePI.update({
+    where: { id },
+    data: {
+      nome: data.nome.trim(),
+      ca: data.ca?.trim() || null,
+      tipo: data.tipo?.trim() || null,
+      fabricante: data.fabricante?.trim() || null,
+      validadeCA: data.validadeCA ? new Date(data.validadeCA) : null,
+      estoque: data.estoque ?? existing.estoque,
+      observacoes: data.observacoes?.trim() || null,
+    },
+  });
+
+  revalidatePath("/epi");
+  return { success: true };
+}
+
+/** Soft-delete: desativa no catálogo (mantém histórico de entregas). */
+export async function desativarEPI(id: string) {
+  const user = await requireUser();
+  const existing = await prisma.ePI.findUnique({ where: { id } });
+  if (!existing) return { error: "EPI não encontrado." };
+  assertEmpresaAccess(user, existing.empresaId);
+
+  await prisma.ePI.update({
+    where: { id },
+    data: { ativo: false },
+  });
+
+  revalidatePath("/epi");
+  return { success: true };
+}
+
 export async function registrarEntregaEPI(data: EntregaEPIData) {
   const user = await requireUser();
   assertEmpresaAccess(user, data.empresaId);
