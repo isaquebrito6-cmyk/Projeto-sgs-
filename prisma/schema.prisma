@@ -1,0 +1,19 @@
+// SGS - Sistema de Gestão em Segurança do Trabalho
+// Schema Prisma — PostgreSQL (produção Vercel + Neon)
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  EMPRESA
+  CLINICA
+  MEDICO
+  ENCARGADO
+}
