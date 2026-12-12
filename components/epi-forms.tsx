@@ -15,7 +15,7 @@ export type EpiCatalogItem = {
   ca: string | null;
   tipo: string | null;
   fabricante: string | null;
-  validadeCA: string | null; // yyyy-mm-dd
+  validadeCA: string | null;
   estoque: number;
   observacoes: string | null;
   empresaLabel: string;
@@ -87,7 +87,6 @@ export function EpiForms({
       estoque: String(item.estoque ?? 0),
       observacoes: item.observacoes || "",
     });
-    // rola até o formulário
     if (typeof document !== "undefined") {
       document.getElementById("epi-form-card")?.scrollIntoView({ behavior: "smooth", block: "start" });
     }
@@ -112,12 +111,20 @@ export function EpiForms({
       observacoes: epiForm.observacoes,
     };
 
-    const res = editingId
-      ? await updateEPI(editingId, payload)
-      : await createEPI(payload);
+    let res: { error?: string; success?: boolean } | undefined;
+    try {
+      res = editingId
+        ? await updateEPI(editingId, payload)
+        : await createEPI(payload);
+    } catch (err) {
+      setLoading(false);
+      console.error(err);
+      toast("Erro ao salvar EPI. Verifique o schema/deploy.", "error");
+      return;
+    }
 
     setLoading(false);
-    if (res && "error" in res) {
+    if (res && "error" in res && res.error) {
       toast(res.error || "Falha ao salvar EPI", "error");
       return;
     }
@@ -127,16 +134,24 @@ export function EpiForms({
   }
 
   async function handleDesativar(id: string, nome: string) {
-    if (!confirm(`Desativar "${nome}" do catálogo? O histórico de entregas é mantido.`)) return;
+    if (!confirm(`Excluir "${nome}" do catálogo? O histórico de entregas é mantido.`)) return;
     setLoading(true);
-    const res = await desativarEPI(id);
+    let res: { error?: string; success?: boolean } | undefined;
+    try {
+      res = await desativarEPI(id);
+    } catch (err) {
+      setLoading(false);
+      console.error(err);
+      toast("Erro ao excluir EPI. Verifique o schema/deploy.", "error");
+      return;
+    }
     setLoading(false);
-    if (res && "error" in res) {
+    if (res && "error" in res && res.error) {
       toast(res.error || "Falha ao desativar", "error");
       return;
     }
     if (editingId === id) cancelEdit();
-    toast("EPI desativado do catálogo.", "success");
+    toast("EPI removido do catálogo.", "success");
     router.refresh();
   }
 
@@ -347,27 +362,28 @@ export function EpiForms({
                 </p>
                 <p className="text-xs text-slate-400">{e.empresaLabel}</p>
               </div>
-              <div className="flex shrink-0 gap-1">
+              <div className="flex shrink-0 flex-col sm:flex-row gap-1.5">
                 <Button
                   type="button"
-                  size="icon"
+                  size="sm"
                   variant="outline"
-                  title="Editar"
                   disabled={loading}
                   onClick={() => startEdit(e)}
+                  className="gap-1"
                 >
                   <Pencil className="w-3.5 h-3.5" />
+                  Editar
                 </Button>
                 <Button
                   type="button"
-                  size="icon"
-                  variant="ghost"
-                  title="Desativar"
+                  size="sm"
+                  variant="danger"
                   disabled={loading}
-                  className="text-safety-red hover:bg-safety-red-soft"
                   onClick={() => handleDesativar(e.id, e.nome)}
+                  className="gap-1"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
+                  Excluir
                 </Button>
               </div>
             </div>
