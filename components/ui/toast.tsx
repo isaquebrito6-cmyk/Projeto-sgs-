@@ -8,6 +8,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { CheckCircle2, AlertTriangle, Info, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 type ToastKind = "success" | "error" | "info";
@@ -29,10 +30,10 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 
   const toast = useCallback((message: string, kind: ToastKind = "info") => {
     const id = Date.now() + Math.floor(Math.random() * 1000);
-    setItems((prev) => [...prev, { id, message, kind }]);
+    setItems((prev) => [...prev.slice(-4), { id, message, kind }]);
     window.setTimeout(() => {
       setItems((prev) => prev.filter((t) => t.id !== id));
-    }, 3200);
+    }, 3500);
   }, []);
 
   const value = useMemo(() => ({ toast }), [toast]);
@@ -44,14 +45,28 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         {items.map((t) => (
           <div
             key={t.id}
+            role="status"
             className={cn(
-              "pointer-events-auto rounded-lg border px-4 py-3 text-sm shadow-lg bg-white animate-in fade-in",
-              t.kind === "success" && "border-emerald-300 text-emerald-900",
-              t.kind === "error" && "border-red-300 text-red-900",
-              t.kind === "info" && "border-slate-200 text-slate-800"
+              "pointer-events-auto flex items-start gap-2 rounded-lg border px-4 py-3 text-sm shadow-lg bg-white",
+              t.kind === "success" &&
+                "border-safety-green-border bg-safety-green-soft text-safety-green",
+              t.kind === "error" &&
+                "border-safety-red-border bg-safety-red-soft text-safety-red",
+              t.kind === "info" && "border-safety-blue-border bg-safety-blue-soft text-safety-blue"
             )}
           >
-            {t.message}
+            {t.kind === "success" && <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />}
+            {t.kind === "error" && <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />}
+            {t.kind === "info" && <Info className="w-4 h-4 shrink-0 mt-0.5" />}
+            <span className="flex-1 font-medium">{t.message}</span>
+            <button
+              type="button"
+              className="opacity-60 hover:opacity-100"
+              onClick={() => setItems((prev) => prev.filter((x) => x.id !== t.id))}
+              aria-label="Fechar"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
           </div>
         ))}
       </div>
@@ -63,8 +78,8 @@ export function useToast() {
   const ctx = useContext(ToastContext);
   if (!ctx) {
     return {
-      toast: (message: string) => {
-        if (typeof window !== "undefined") console.log("[toast]", message);
+      toast: (message: string, _kind?: ToastKind) => {
+        if (typeof window !== "undefined") console.info("[toast]", message);
       },
     };
   }

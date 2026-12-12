@@ -3,7 +3,6 @@
 import { Suspense, useState } from "react";
 import { signIn } from "next-auth/react";
 import { useRouter, useSearchParams } from "next/navigation";
-import Link from "next/link";
 import { Shield, Eye, EyeOff, AlertCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -14,8 +13,8 @@ function LoginForm() {
   const callbackUrl = searchParams.get("callbackUrl") || "/dashboard";
 
   const [showPassword, setShowPassword] = useState(false);
-  const [email, setEmail] = useState("isaquebrito6@gmail.com");
-  const [password, setPassword] = useState("Admin@SGS2026");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
@@ -46,17 +45,21 @@ function LoginForm() {
   }
 
   return (
-    <Card className="shadow-lg">
-      <CardHeader className="text-center">
-        <CardTitle className="text-2xl">Entrar no sistema</CardTitle>
+    <Card className="shadow-safety border-sgs-100 overflow-hidden">
+      <div className="safety-stripe" />
+      <CardHeader className="text-center pt-6">
+        <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-xl bg-gradient-to-br from-safety-green to-sgs-900 ring-2 ring-safety-yellow shadow-md">
+          <Shield className="h-6 w-6 text-safety-yellow" />
+        </div>
+        <CardTitle className="text-2xl text-sgs-900">Entrar no SGS</CardTitle>
         <CardDescription>
-          Acesse sua conta para gerenciar PGR, PCMSO e exames ocupacionais
+          Gestão de PGR, PCMSO, exames e treinamentos conforme NRs do MTE
         </CardDescription>
       </CardHeader>
       <CardContent>
         <form onSubmit={handleSubmit} className="space-y-4">
           {error && (
-            <div className="flex items-start gap-2 rounded-md bg-red-50 border border-red-200 px-3 py-2 text-sm text-red-700">
+            <div className="flex items-start gap-2 rounded-md bg-safety-red-soft border border-safety-red-border px-3 py-2 text-sm text-safety-red">
               <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
               <span>{error}</span>
             </div>
@@ -71,9 +74,10 @@ function LoginForm() {
               type="email"
               required
               autoComplete="email"
+              placeholder="seu@email.com"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-safety-green"
             />
           </div>
 
@@ -87,34 +91,26 @@ function LoginForm() {
                 type={showPassword ? "text" : "password"}
                 required
                 autoComplete="current-password"
+                placeholder="••••••••"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 pr-10 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 pr-10 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-safety-green"
               />
               <button
                 type="button"
-                onClick={() => setShowPassword(!showPassword)}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground"
+                onClick={() => setShowPassword((v) => !v)}
+                className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-sgs-800"
+                aria-label={showPassword ? "Ocultar senha" : "Mostrar senha"}
               >
                 {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
               </button>
             </div>
           </div>
 
-          <Button type="submit" className="w-full bg-sgs-700 hover:bg-sgs-800" disabled={loading}>
-            {loading ? "Entrando..." : "Entrar"}
+          <Button type="submit" className="w-full" variant="safety" disabled={loading} size="lg">
+            {loading ? "Entrando…" : "Entrar"}
           </Button>
         </form>
-
-        <div className="mt-6 rounded-md bg-slate-50 border px-3 py-2 text-xs text-slate-500 space-y-1">
-          <div>
-            <strong>Acesso admin:</strong> isaquebrito6@gmail.com
-          </div>
-          <div>
-            <strong>Senha inicial:</strong> Admin@SGS2026
-          </div>
-          <div className="text-slate-400">Troque a senha depois nas configurações do servidor (variável BOOTSTRAP_PASSWORD).</div>
-        </div>
       </CardContent>
     </Card>
   );
@@ -122,31 +118,19 @@ function LoginForm() {
 
 export default function LoginPage() {
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-sgs-50 via-white to-sgs-100 px-4">
-      <div className="w-full max-w-md">
-        <div className="flex justify-center mb-8">
-          <Link href="/" className="flex items-center gap-2">
-            <div className="w-10 h-10 rounded-lg bg-sgs-700 flex items-center justify-center">
-              <Shield className="w-5 h-5 text-white" />
-            </div>
-            <span className="font-bold text-2xl text-sgs-900">SGS</span>
-          </Link>
+    <div className="min-h-screen flex flex-col items-center justify-center p-4 bg-[hsl(140_20%_98%)]">
+      <div className="w-full max-w-md space-y-6">
+        <div className="text-center">
+          <p className="text-xs font-semibold uppercase tracking-wider text-sgs-600">
+            Segurança do Trabalho
+          </p>
+          <h1 className="text-3xl font-extrabold text-sgs-900 tracking-tight mt-1">SGS</h1>
         </div>
-
-        <Suspense
-          fallback={
-            <Card className="shadow-lg">
-              <CardContent className="p-8 text-center text-sm text-slate-500">
-                Carregando...
-              </CardContent>
-            </Card>
-          }
-        >
+        <Suspense fallback={<div className="h-64 rounded-xl bg-white border animate-pulse" />}>
           <LoginForm />
         </Suspense>
-
-        <p className="mt-6 text-center text-xs text-sgs-500">
-          Sistema de Gestão em Segurança do Trabalho · NR-1, NR-7 e NR-9
+        <p className="text-center text-[11px] text-muted-foreground">
+          Uso restrito · Dados por empresa/clínica conforme perfil de acesso
         </p>
       </div>
     </div>
