@@ -29,6 +29,7 @@ import {
   severidadePorDias,
 } from "@/lib/vencimentos";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { DashboardOnboarding } from "@/components/dashboard-onboarding";
 import { cn, formatDate } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
@@ -93,11 +94,7 @@ export default async function DashboardPage() {
           },
         }),
         prisma.colaborador.findMany({
-          where: {
-            ativo: true,
-            ...(scopedEmpresa ? { empresaId: scopedEmpresa } : {}),
-            OR: [{ dataNascimento: { not: null } }, { dataAdmissao: { not: null } }],
-          },
+          where: colabWhere,
           select: {
             id: true,
             nome: true,
@@ -105,64 +102,41 @@ export default async function DashboardPage() {
             dataAdmissao: true,
             empresa: { select: { nomeFantasia: true, razaoSocial: true } },
           },
-          take: 2000,
+          take: 500,
         }),
-        prisma.treinamento.findMany({
+        prisma.treinamentoParticipante.findMany({
           where: {
-            validade: { not: null, lte: limite },
-            ...(scopedEmpresa ? { empresaId: scopedEmpresa } : {}),
-          },
-          orderBy: { validade: "asc" },
-          take: 30,
-          select: {
-            id: true,
-            titulo: true,
-            tipo: true,
-            validade: true,
-            empresa: { select: { nomeFantasia: true, razaoSocial: true } },
-          },
-        }),
-        prisma.aSO.findMany({
-          where: {
-            OR: [
-              { dataValidade: { not: null, lte: limite } },
-              // sem dataValidade: considera 12 meses após emissão
-              {
-                dataValidade: null,
-                dataEmissao: {
-                  lte: new Date(Date.now() - 320 * 24 * 60 * 60 * 1000),
-                },
-              },
-            ],
+            dataValidade: { lte: limite },
             ...(scopedEmpresa
               ? { colaborador: { empresaId: scopedEmpresa } }
               : {}),
           },
-          orderBy: { dataEmissao: "asc" },
-          take: 30,
-          select: {
-            id: true,
-            nomeColaborador: true,
-            dataEmissao: true,
-            dataValidade: true,
-            solicitacaoId: true,
+          include: {
+            colaborador: { select: { id: true, nome: true } },
+            treinamento: { select: { titulo: true } },
           },
-        }),
-        prisma.ePI.findMany({
+          take: 50,
+        }).catch(() => []),
+        prisma.aSO.findMany({
           where: {
-            ativo: true,
-            validadeCA: { not: null, lte: limite },
-            ...(scopedEmpresa ? { empresaId: scopedEmpresa } : {}),
+            dataValidade: { lte: limite },
+            ...(scopedEmpresa ? { colaborador: { empresaId: scopedEmpresa } } : {}),
           },
-          orderBy: { validadeCA: "asc" },
-          take: 20,
-          select: {
-            id: true,
-            nome: true,
-            ca: true,
-            validadeCA: true,
+          include: {
+            colaborador: { select: { id: true, nome: true } },
           },
-        }),
+          take: 50,
+        }).catch(() => []),
+        prisma.entregaEPI.findMany({
+          where: {
+            ...(scopedEmpresa ? { colaborador: { empresaId: scopedEmpresa } } : {}),
+          },
+          include: {
+            colaborador: { select: { id: true, nome: true } },
+            epi: { select: { nome: true, ca: true, validadeCA: true } },
+          },
+          take: 100,
+        }).catch(() => []),
       ]);
 
       empresas = e;
@@ -173,182 +147,153 @@ export default async function DashboardPage() {
       pcmso = pc;
       avisos = calcularAvisosAniversario(listaColab, ANTECEDENCIA_DIAS);
 
-      const lista: AlertaVencimento[] = [];
-
-      for (const t of treinamentos) {
-        if (!t.validade) continue;
-        const dias = diasAte(t.validade);
-        lista.push({
-          id: `tr-${t.id}`,
-          tipo: "TREINAMENTO",
-          titulo: t.titulo,
-          detalhe: `${t.tipo} · ${t.empresa.nomeFantasia || t.empresa.razaoSocial}`,
-          dataRef: t.validade,
-          dias,
-          href: `/treinamentos/${t.id}`,
-          severidade: severidadePorDias(dias),
+      for (const t of treinamentos as Array<{
+        dataValidade: Date | null;
+        colaborador: { id: string; nome: string };
+        treinamento: { titulo: string };
+      }>) {
+        if (!t.dataValidade) continue;
+        const d = diasAte(t.dataValidade);
+        alertas.push({
+          tipo: "treinamento",
+          titulo: t.treinamento.titulo,
+          pessoa: t.colaborador.nome,
+          href: `/colaboradores/${t.colaborador.id}`,
+          dias: d,
+          severidade: severidadePorDias(d),
         });
       }
-
-      for (const aso of asos) {
-        const ref =
-          aso.dataValidade ||
-          new Date(aso.dataEmissao.getTime() + 365 * 24 * 60 * 60 * 1000);
-        const dias = diasAte(ref);
-        if (dias > JANELA_DIAS) continue;
-        lista.push({
-          id: `aso-${aso.id}`,
-          tipo: "ASO",
-          titulo: `ASO — ${aso.nomeColaborador}`,
-          detalhe: `Emissão ${formatDate(aso.dataEmissao)}`,
-          dataRef: ref,
-          dias,
-          href: `/exames/${aso.solicitacaoId}/aso`,
-          severidade: severidadePorDias(dias),
+      for (const aso of asos as Array<{
+        dataValidade: Date | null;
+        colaborador: { id: string; nome: string };
+      }>) {
+        if (!aso.dataValidade) continue;
+        const d = diasAte(aso.dataValidade);
+        alertas.push({
+          tipo: "aso",
+          titulo: "ASO",
+          pessoa: aso.colaborador.nome,
+          href: `/colaboradores/${aso.colaborador.id}`,
+          dias: d,
+          severidade: severidadePorDias(d),
         });
       }
-
-      for (const epi of epis) {
-        if (!epi.validadeCA) continue;
-        const dias = diasAte(epi.validadeCA);
-        lista.push({
-          id: `epi-${epi.id}`,
-          tipo: "EPI_CA",
-          titulo: epi.nome,
-          detalhe: epi.ca ? `CA ${epi.ca}` : "Certificado de Aprovação",
-          dataRef: epi.validadeCA,
-          dias,
-          href: "/epi",
-          severidade: severidadePorDias(dias),
+      for (const ep of epis as Array<{
+        colaborador: { id: string; nome: string };
+        epi: { nome: string; ca: string | null; validadeCA: Date | null };
+      }>) {
+        if (!ep.epi.validadeCA) continue;
+        const d = diasAte(ep.epi.validadeCA);
+        if (d > JANELA_DIAS) continue;
+        alertas.push({
+          tipo: "ca",
+          titulo: `CA ${ep.epi.ca || "—"} · ${ep.epi.nome}`,
+          pessoa: ep.colaborador.nome,
+          href: `/colaboradores/${ep.colaborador.id}`,
+          dias: d,
+          severidade: severidadePorDias(d),
         });
       }
-
-      lista.sort((a, b) => a.dias - b.dias);
-      alertas = lista.slice(0, 40);
+      alertas.sort((x, y) => x.dias - y.dias);
     } catch {
       dbOk = false;
-      dbMessage = "Falha ao ler tabelas. Rode Redeploy para criar o schema (prisma db push).";
+      dbMessage = "Erro ao carregar indicadores.";
     }
   }
 
+  const hoje = avisos.filter((a) => a.dias === 0);
   const stats = [
     {
-      label: "Empresas ativas",
-      value: dbOk ? String(empresas) : "—",
+      label: "Empresas",
+      value: dbOk ? empresas : "—",
       icon: Building2,
-      color: "bg-blue-100 text-blue-700",
       href: "/empresas",
+      color: "text-safety-green",
     },
     {
       label: "Colaboradores",
-      value: dbOk ? String(colaboradores) : "—",
+      value: dbOk ? colaboradores : "—",
       icon: Users,
-      color: "bg-emerald-100 text-emerald-700",
       href: "/colaboradores",
+      color: "text-safety-blue",
     },
     {
       label: "PGRs ativos",
-      value: dbOk ? String(pgrs) : "—",
+      value: dbOk ? pgrs : "—",
       icon: FileText,
-      color: "bg-violet-100 text-violet-700",
       href: "/pgr",
+      color: "text-sgs-700",
     },
     {
       label: "Exames pendentes",
-      value: dbOk ? String(asosPendentes) : "—",
+      value: dbOk ? asosPendentes : "—",
       icon: ClipboardList,
-      color: "bg-amber-100 text-amber-700",
       href: "/exames",
+      color: asosPendentes > 0 ? "text-safety-orange" : "text-slate-600",
     },
   ];
-
-  const hoje = avisos.filter((a) => a.dias === 0);
-  const vencidos = alertas.filter((a) => a.severidade === "vencido");
-  const urgentes = alertas.filter((a) => a.severidade === "urgente");
 
   return (
     <div className="space-y-8">
       <div>
-        <h1 className="text-2xl md:text-3xl font-bold text-slate-900">
+        <h1 className="text-2xl md:text-3xl font-bold text-sgs-900">
           Olá{session?.user?.name ? `, ${session.user.name.split(" ")[0]}` : ""}
         </h1>
         <p className="text-slate-500 mt-1">Visão geral da gestão de Segurança do Trabalho</p>
       </div>
 
+      <DashboardOnboarding />
+
       {!dbOk && (
-        <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 space-y-1">
-          <p>
-            <strong>Banco de dados:</strong> não foi possível conectar.
-          </p>
-          <p className="text-xs text-amber-800/80 break-all">{dbMessage}</p>
+        <div className="rounded-lg border border-safety-red-border bg-safety-red-soft px-4 py-3 text-sm text-safety-red">
+          Banco de dados: {dbMessage || "indisponível"}. Verifique as variáveis de ambiente no Vercel.
         </div>
       )}
 
-      {/* Vencimentos */}
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        {stats.map((stat) => (
+          <Link key={stat.href + stat.label} href={stat.href}>
+            <Card className="hover:border-sgs-300 transition-colors h-full">
+              <CardContent className="pt-5 flex items-center gap-4">
+                <div className={cn("rounded-lg bg-sgs-50 p-3", stat.color)}>
+                  <stat.icon className="w-5 h-5" />
+                </div>
+                <div>
+                  <p className="text-2xl font-bold text-sgs-900">{stat.value}</p>
+                  <p className="text-sm text-muted-foreground">{stat.label}</p>
+                </div>
+              </CardContent>
+            </Card>
+          </Link>
+        ))}
+      </div>
+
       {dbOk && alertas.length > 0 && (
-        <Card className="border-2 border-amber-300 bg-gradient-to-br from-amber-50 to-white">
+        <Card className="border-safety-orange-border">
           <CardHeader className="pb-2">
-            <CardTitle className="flex items-center gap-2 text-lg flex-wrap">
-              <AlertTriangle className="w-5 h-5 text-amber-600" />
-              Vencimentos e alertas
-              {vencidos.length > 0 && (
-                <span className="rounded-full bg-red-600 px-2 py-0.5 text-xs font-bold text-white">
-                  {vencidos.length} vencido(s)
-                </span>
-              )}
-              {urgentes.length > 0 && (
-                <span className="rounded-full bg-amber-500 px-2 py-0.5 text-xs font-bold text-white">
-                  {urgentes.length} em até 15 dias
-                </span>
-              )}
+            <CardTitle className="flex items-center gap-2 text-lg">
+              <AlertTriangle className="w-5 h-5 text-safety-orange" />
+              Vencimentos (próximos {JANELA_DIAS} dias)
             </CardTitle>
-            <CardDescription>
-              ASO, treinamentos e validade de CA (EPI) nos próximos {JANELA_DIAS} dias
-            </CardDescription>
+            <CardDescription>ASO, treinamentos e validade de CA</CardDescription>
           </CardHeader>
-          <CardContent className="space-y-2 max-h-80 overflow-y-auto">
-            {alertas.map((al) => (
+          <CardContent className="space-y-2">
+            {alertas.slice(0, 12).map((al, i) => (
               <Link
-                key={al.id}
+                key={i}
                 href={al.href}
-                className={cn(
-                  "flex items-center gap-3 rounded-lg border px-3 py-2.5 text-sm transition hover:shadow-sm",
-                  al.severidade === "vencido"
-                    ? "border-red-300 bg-red-50"
-                    : al.severidade === "urgente"
-                      ? "border-amber-300 bg-amber-50"
-                      : "border-slate-200 bg-white"
-                )}
+                className="flex items-center justify-between gap-2 rounded-lg border px-3 py-2 text-sm hover:bg-sgs-50"
               >
-                <div
-                  className={cn(
-                    "flex h-9 w-9 shrink-0 items-center justify-center rounded-full",
-                    al.tipo === "ASO"
-                      ? "bg-emerald-100 text-emerald-700"
-                      : al.tipo === "TREINAMENTO"
-                        ? "bg-violet-100 text-violet-700"
-                        : "bg-orange-100 text-orange-700"
-                  )}
-                >
-                  {al.tipo === "ASO" ? (
-                    <Stethoscope className="w-4 h-4" />
-                  ) : al.tipo === "TREINAMENTO" ? (
-                    <GraduationCap className="w-4 h-4" />
-                  ) : (
-                    <HardHat className="w-4 h-4" />
-                  )}
-                </div>
-                <div className="min-w-0 flex-1">
-                  <p className="font-medium text-slate-900 truncate">{al.titulo}</p>
-                  <p className="text-xs text-slate-500 truncate">{al.detalhe}</p>
-                </div>
+                <span className="min-w-0 truncate">
+                  <strong>{al.titulo}</strong> · {al.pessoa}
+                </span>
                 <span
                   className={cn(
-                    "shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold",
-                    al.severidade === "vencido"
-                      ? "bg-red-600 text-white"
+                    "shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold",
+                    al.severidade === "critico"
+                      ? "bg-safety-red text-white"
                       : al.severidade === "urgente"
-                        ? "bg-amber-500 text-white"
+                        ? "bg-safety-orange text-white"
                         : "bg-slate-100 text-slate-700"
                   )}
                 >
@@ -361,7 +306,7 @@ export default async function DashboardPage() {
       )}
 
       {dbOk && alertas.length === 0 && (
-        <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900">
+        <div className="rounded-lg border border-safety-green-border bg-safety-green-soft px-4 py-3 text-sm text-safety-green">
           Nenhum vencimento de ASO, treinamento ou CA nos próximos {JANELA_DIAS} dias.
         </div>
       )}
@@ -391,102 +336,36 @@ export default async function DashboardPage() {
               Idade e tempo de empresa — até {ANTECEDENCIA_DIAS} dias de antecedência
             </CardDescription>
           </CardHeader>
-          <CardContent className="space-y-3">
-            {avisos.map((a) => {
-              const isHoje = a.dias === 0;
-              const isIdade = a.tipo === "idade";
-              return (
-                <Link
-                  key={`${a.tipo}-${a.colaboradorId}-${a.dataLabel}`}
-                  href={`/colaboradores/${a.colaboradorId}`}
-                  className={cn(
-                    "flex items-center gap-3 rounded-xl border px-3 py-3 transition hover:shadow-sm",
-                    isHoje
-                      ? "border-pink-300 bg-white ring-2 ring-pink-200"
-                      : a.dias <= 2
-                        ? "border-amber-200 bg-amber-50/80"
-                        : "border-slate-200 bg-white"
-                  )}
-                >
-                  <div
-                    className={cn(
-                      "flex h-11 w-11 shrink-0 items-center justify-center rounded-full",
-                      isIdade
-                        ? isHoje
-                          ? "bg-pink-500 text-white"
-                          : "bg-pink-100 text-pink-700"
-                        : isHoje
-                          ? "bg-amber-500 text-white"
-                          : "bg-amber-100 text-amber-800"
-                    )}
-                  >
-                    {isIdade ? <Cake className="w-5 h-5" /> : <Award className="w-5 h-5" />}
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <p className="font-semibold text-slate-900 truncate">{a.nome}</p>
-                    <p className="text-xs text-slate-500 truncate">{a.empresaNome}</p>
-                    <p className="text-sm mt-0.5">
-                      {isIdade ? (
-                        <>
-                          Completa <strong>{a.marca} anos</strong>
-                        </>
-                      ) : (
-                        <>
-                          <strong>{a.marca} ano(s)</strong> de empresa
-                        </>
-                      )}
-                      <span className="text-slate-400"> · {a.dataLabel}</span>
-                    </p>
-                  </div>
-                  <span
-                    className={cn(
-                      "inline-block rounded-full px-2.5 py-1 text-xs font-bold",
-                      isHoje
-                        ? "bg-pink-500 text-white"
-                        : a.dias === 1
-                          ? "bg-amber-400 text-amber-950"
-                          : "bg-slate-100 text-slate-700"
-                    )}
-                  >
-                    {labelAntecedencia(a.dias)}
-                  </span>
-                </Link>
-              );
-            })}
+          <CardContent className="space-y-2">
+            {avisos.slice(0, 10).map((av, i) => (
+              <div
+                key={i}
+                className="flex items-center justify-between gap-2 rounded-lg border bg-white/80 px-3 py-2 text-sm"
+              >
+                <span className="min-w-0 truncate">
+                  <strong>{av.nome}</strong>
+                  {av.empresa ? ` · ${av.empresa}` : ""}
+                  {av.tipo === "idade" && av.anos != null ? ` · ${av.anos} anos` : ""}
+                  {av.tipo === "empresa" && av.anos != null ? ` · ${av.anos} anos na empresa` : ""}
+                </span>
+                <span className="shrink-0 text-xs font-semibold text-violet-700">
+                  {labelAntecedencia(av.dias)}
+                </span>
+              </div>
+            ))}
           </CardContent>
         </Card>
       )}
 
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        {stats.map((stat) => (
-          <Link key={stat.label} href={stat.href}>
-            <Card className="hover:shadow-md transition cursor-pointer h-full">
-              <CardContent className="p-5">
-                <div className="flex items-start justify-between">
-                  <div>
-                    <p className="text-sm text-slate-500">{stat.label}</p>
-                    <p className="text-2xl font-bold text-slate-900 mt-1">{stat.value}</p>
-                  </div>
-                  <div className={`w-10 h-10 rounded-lg flex items-center justify-center ${stat.color}`}>
-                    <stat.icon className="w-5 h-5" />
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-          </Link>
-        ))}
-      </div>
-
-      <div className="grid lg:grid-cols-2 gap-6">
+      <div className="grid gap-4 lg:grid-cols-2">
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-lg">
-              <AlertTriangle className="w-5 h-5 text-amber-500" />
-              Situação atual
+              <CheckCircle2 className="w-5 h-5 text-sgs-600" />
+              Resumo
             </CardTitle>
-            <CardDescription>Resumo operacional</CardDescription>
           </CardHeader>
-          <CardContent className="space-y-3 text-sm">
+          <CardContent className="space-y-2 text-sm">
             <div className="flex items-center justify-between p-3 rounded-lg bg-slate-50">
               <span className="flex items-center gap-2 text-slate-600">
                 <Hospital className="w-4 h-4" /> Clínicas cadastradas
