@@ -71,3 +71,42 @@ model VerificationToken {
 
   @@unique([identifier, token])
 }
+
+model Empresa {
+  id                   String   @id @default(cuid())
+  razaoSocial          String
+  nomeFantasia         String?
+  cnpj                 String   @unique
+  inscricaoEstadual    String?
+  endereco             String?
+  cidade               String?
+  uf                   String?
+  cep                  String?
+  telefone             String?
+  email                String?
+  grauRisco            Int?
+  cnae                 String?
+  numeroFuncionarios   Int?
+  logoUrl              String?  @db.Text
+  pastaTreinamentosUrl String?
+  ativo                Boolean  @default(true)
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+
+  users                User[]
+  setores              Setor[]
+  colaboradores        Colaborador[]
+  pgrs                 PGR[]
+  pcmso                PCMSO[]
+  solicitacoesExame    SolicitacaoExame[]
+  treinamentos         Treinamento[]
+  materiaisTreinamento MaterialTreinamento[]
+  cats                 CAT[]
+  permissoesTrabalho   PermissaoTrabalho[]
+  pets                 PET[]
+  ppps                 PPP[]
+  epis                 EPI[]
+  entregasEpi          EntregaEPI[]
+  dds                  DDS[]
+  clinicas             Clinica[]  @relation("EmpresaClinicas")
+}
