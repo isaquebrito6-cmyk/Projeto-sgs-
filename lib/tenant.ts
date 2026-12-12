@@ -112,7 +112,7 @@ export function allowedNavHrefs(role: Role): string[] {
     case "MEDICO":
       return ["/dashboard", "/exames", "/clinicas", ...conta];
     case "ENCARGADO":
-      return ["/dashboard", "/epi", ...conta];
+      return ["/dashboard", "/epi", "/epi/entrega", ...conta];
     default:
       return ["/dashboard", ...conta];
   }

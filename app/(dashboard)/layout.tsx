@@ -30,7 +30,7 @@ import { cn } from "@/lib/utils";
 import { InstallAppButton } from "@/components/install-app-button";
 
 const ALL_NAV = [
-  { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard, roles: ["ADMIN", "EMPRESA", "CLINICA", "MEDICO"] },
+  { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard, roles: ["ADMIN", "EMPRESA", "CLINICA", "MEDICO", "ENCARGADO"] },
   { href: "/empresas", label: "Empresas", icon: Building2, roles: ["ADMIN", "EMPRESA"] },
   { href: "/clinicas", label: "Clínicas", icon: Hospital, roles: ["ADMIN", "CLINICA", "MEDICO", "EMPRESA"] },
   { href: "/colaboradores", label: "Colaboradores", icon: Users, roles: ["ADMIN", "EMPRESA"] },
@@ -40,6 +40,7 @@ const ALL_NAV = [
   { href: "/exames", label: "Exames / ASO", icon: ClipboardList, roles: ["ADMIN", "EMPRESA", "CLINICA", "MEDICO"] },
   { href: "/treinamentos", label: "Treinamentos", icon: GraduationCap, roles: ["ADMIN", "EMPRESA"] },
   { href: "/epi", label: "EPI (NR-6)", icon: HardHat, roles: ["ADMIN", "EMPRESA"] },
+  { href: "/epi/entrega", label: "Entrega de EPI", icon: HardHat, roles: ["ADMIN", "EMPRESA", "ENCARGADO"] },
   { href: "/dds", label: "DDS", icon: MessageSquare, roles: ["ADMIN", "EMPRESA"] },
   { href: "/cat", label: "CAT", icon: AlertTriangle, roles: ["ADMIN", "EMPRESA"] },
   { href: "/pt", label: "PT", icon: ClipboardCheck, roles: ["ADMIN", "EMPRESA"] },
@@ -64,7 +65,6 @@ export default function DashboardLayout({
 
   return (
     <div className="min-h-screen bg-[hsl(140_20%_98%)]">
-      {/* Faixa NR-26 no topo (mobile) */}
       <div className="safety-stripe lg:hidden" />
 
       <header className="lg:hidden sticky top-0 z-40 flex h-14 items-center gap-4 border-b bg-white/95 backdrop-blur px-4 shadow-sm">
