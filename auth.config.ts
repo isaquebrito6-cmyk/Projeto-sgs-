@@ -30,6 +30,8 @@ export const authConfig = {
 
       if (isLoggedIn && auth?.user) {
         const role = (auth.user as { role?: string }).role || "EMPRESA";
+
+        // Clínica / Médico: só exames e clínicas
         if (role === "CLINICA" || role === "MEDICO") {
           const blockedPrefixes = [
             "/colaboradores",
@@ -44,9 +46,23 @@ export const authConfig = {
             "/pet",
             "/ppp",
             "/empresas",
+            "/usuarios",
           ];
           if (blockedPrefixes.some((p) => pathname === p || pathname.startsWith(`${p}/`))) {
             return Response.redirect(new URL("/exames", nextUrl));
+          }
+        }
+
+        // Encarregado: só dashboard, entrega EPI e conta
+        if (role === "ENCARGADO") {
+          const allowed =
+            pathname === "/dashboard" ||
+            pathname.startsWith("/dashboard/") ||
+            pathname === "/epi/entrega" ||
+            pathname.startsWith("/epi/entrega/") ||
+            pathname.startsWith("/conta");
+          if (!allowed) {
+            return Response.redirect(new URL("/epi/entrega", nextUrl));
           }
         }
       }
@@ -56,7 +72,7 @@ export const authConfig = {
     async jwt({ token, user, trigger }) {
       if (user) {
         const u = user as {
-          role?: "ADMIN" | "EMPRESA" | "CLINICA" | "MEDICO";
+          role?: "ADMIN" | "EMPRESA" | "CLINICA" | "MEDICO" | "ENCARGADO";
           empresaId?: string | null;
           clinicaId?: string | null;
         };
