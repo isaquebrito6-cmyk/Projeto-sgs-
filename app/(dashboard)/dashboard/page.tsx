@@ -10,9 +10,7 @@ import {
   Hospital,
   Stethoscope,
   Cake,
-  Award,
   HardHat,
-  GraduationCap,
 } from "lucide-react";
 import { auth } from "@/auth";
 import { prisma, testDatabase } from "@/lib/prisma";
@@ -30,7 +28,7 @@ import {
 } from "@/lib/vencimentos";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { DashboardOnboarding } from "@/components/dashboard-onboarding";
-import { cn, formatDate } from "@/lib/utils";
+import { cn } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 
@@ -38,6 +36,33 @@ const JANELA_DIAS = 45;
 
 export default async function DashboardPage() {
   const session = await auth();
+  const role = (session?.user as { role?: string } | undefined)?.role;
+
+  // Encarregado: tela enxuta só com atalho de entrega
+  if (role === "ENCARGADO") {
+    return (
+      <div className="space-y-6 max-w-lg mx-auto">
+        <div>
+          <h1 className="text-2xl md:text-3xl font-bold text-sgs-900">
+            Olá{session?.user?.name ? `, ${session.user.name.split(" ")[0]}` : ""}
+          </h1>
+          <p className="text-slate-500 mt-1">Entrega de EPI no campo</p>
+        </div>
+        <Link
+          href="/epi/entrega"
+          className="flex flex-col items-center justify-center gap-3 rounded-2xl border-2 border-safety-green-border bg-safety-green-soft px-6 py-10 text-center shadow-sm hover:shadow-md transition"
+        >
+          <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-safety-green text-white shadow">
+            <HardHat className="w-8 h-8" />
+          </div>
+          <span className="text-xl font-extrabold text-sgs-900">Entregar EPI</span>
+          <span className="text-sm text-slate-600">
+            Leia o QR da carteirinha ou busque por CPF / nome
+          </span>
+        </Link>
+      </div>
+    );
+  }
 
   let empresas = 0;
   let colaboradores = 0;
@@ -104,39 +129,43 @@ export default async function DashboardPage() {
           },
           take: 500,
         }),
-        prisma.treinamentoParticipante.findMany({
-          where: {
-            dataValidade: { lte: limite },
-            ...(scopedEmpresa
-              ? { colaborador: { empresaId: scopedEmpresa } }
-              : {}),
-          },
-          include: {
-            colaborador: { select: { id: true, nome: true } },
-            treinamento: { select: { titulo: true } },
-          },
-          take: 50,
-        }).catch(() => []),
-        prisma.aSO.findMany({
-          where: {
-            dataValidade: { lte: limite },
-            ...(scopedEmpresa ? { colaborador: { empresaId: scopedEmpresa } } : {}),
-          },
-          include: {
-            colaborador: { select: { id: true, nome: true } },
-          },
-          take: 50,
-        }).catch(() => []),
-        prisma.entregaEPI.findMany({
-          where: {
-            ...(scopedEmpresa ? { colaborador: { empresaId: scopedEmpresa } } : {}),
-          },
-          include: {
-            colaborador: { select: { id: true, nome: true } },
-            epi: { select: { nome: true, ca: true, validadeCA: true } },
-          },
-          take: 100,
-        }).catch(() => []),
+        prisma.treinamentoParticipante
+          .findMany({
+            where: {
+              dataValidade: { lte: limite },
+              ...(scopedEmpresa ? { colaborador: { empresaId: scopedEmpresa } } : {}),
+            },
+            include: {
+              colaborador: { select: { id: true, nome: true } },
+              treinamento: { select: { titulo: true } },
+            },
+            take: 50,
+          })
+          .catch(() => []),
+        prisma.aSO
+          .findMany({
+            where: {
+              dataValidade: { lte: limite },
+              ...(scopedEmpresa ? { colaborador: { empresaId: scopedEmpresa } } : {}),
+            },
+            include: {
+              colaborador: { select: { id: true, nome: true } },
+            },
+            take: 50,
+          })
+          .catch(() => []),
+        prisma.entregaEPI
+          .findMany({
+            where: {
+              ...(scopedEmpresa ? { colaborador: { empresaId: scopedEmpresa } } : {}),
+            },
+            include: {
+              colaborador: { select: { id: true, nome: true } },
+              epi: { select: { nome: true, ca: true, validadeCA: true } },
+            },
+            take: 100,
+          })
+          .catch(() => []),
       ]);
 
       empresas = e;
@@ -405,8 +434,8 @@ export default async function DashboardPage() {
                 { href: "/inventario", label: "Inventário de riscos" },
                 { href: "/pgr/novo", label: "Criar PGR" },
                 { href: "/exames/nova", label: "Solicitar exame" },
-                { href: "/epi", label: "EPI / entrega" },
-                { href: "/dds", label: "Registrar DDS" },
+                { href: "/epi/entrega", label: "Entrega de EPI" },
+                { href: "/usuarios", label: "Usuários / Encarregado" },
                 { href: "/treinamentos", label: "Treinamentos" },
               ].map((action) => (
                 <Link
