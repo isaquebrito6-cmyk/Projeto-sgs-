@@ -4,17 +4,36 @@ const globalForPrisma = globalThis as unknown as {
   prisma: PrismaClient | undefined;
 };
 
-/** Remove parâmetros que quebram Prisma no Neon (ex.: channel_binding) */
+/**
+ * Normaliza DATABASE_URL para Neon + Vercel serverless:
+ * - remove channel_binding (quebra alguns drivers)
+ * - força sslmode=require
+ * - connection_limit=1 (1 conexão por instância serverless)
+ * - pool_timeout / connect_timeout mais baixos (falha rápido em vez de travar)
+ */
 export function normalizeDatabaseUrl(url?: string | null): string | undefined {
   if (!url) return undefined;
   let u = url.trim();
+
   u = u.replace(/&channel_binding=require/gi, "");
   u = u.replace(/\?channel_binding=require&/gi, "?");
   u = u.replace(/\?channel_binding=require$/gi, "");
-  // Garante sslmode se for Neon/Postgres e não tiver
-  if (u.startsWith("postgresql") && !u.includes("sslmode=")) {
-    u += u.includes("?") ? "&sslmode=require" : "?sslmode=require";
+
+  if (!u.startsWith("postgresql") && !u.startsWith("postgres")) return u;
+
+  const hasQuery = u.includes("?");
+  const params: string[] = [];
+
+  if (!/[?&]sslmode=/i.test(u)) params.push("sslmode=require");
+  // Serverless: 1 conexão por lambda evita esgotar o pool do Neon
+  if (!/[?&]connection_limit=/i.test(u)) params.push("connection_limit=1");
+  if (!/[?&]pool_timeout=/i.test(u)) params.push("pool_timeout=10");
+  if (!/[?&]connect_timeout=/i.test(u)) params.push("connect_timeout=10");
+
+  if (params.length) {
+    u += (hasQuery ? "&" : "?") + params.join("&");
   }
+
   return u;
 }
 
@@ -27,11 +46,11 @@ function createClient() {
   });
 }
 
+// Reutiliza o client entre invocações quentes no mesmo isolado (Vercel)
 export const prisma = globalForPrisma.prisma ?? createClient();
+globalForPrisma.prisma = prisma;
 
-if (process.env.NODE_ENV !== "production") globalForPrisma.prisma = prisma;
-
-/** Testa se o banco responde */
+/** Testa se o banco responde (usar só em páginas de diagnóstico) */
 export async function testDatabase(): Promise<{ ok: boolean; message: string }> {
   if (!process.env.DATABASE_URL) {
     return { ok: false, message: "DATABASE_URL não definida nas variáveis da Vercel" };
