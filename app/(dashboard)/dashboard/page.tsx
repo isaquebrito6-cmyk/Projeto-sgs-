@@ -13,8 +13,8 @@ import {
   HardHat,
 } from "lucide-react";
 import { auth } from "@/auth";
-import { prisma, testDatabase } from "@/lib/prisma";
-import { requireUser, empresaIdFilter, isAdmin } from "@/lib/tenant";
+import { prisma } from "@/lib/prisma";
+import { requireUser, empresaIdFilter } from "@/lib/tenant";
 import {
   ANTECEDENCIA_DIAS,
   calcularAvisosAniversario,
@@ -32,13 +32,12 @@ import { cn } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 
-const JANELA_DIAS = 45;
+const JANELA_DIAS = 30;
 
 export default async function DashboardPage() {
   const session = await auth();
   const role = (session?.user as { role?: string } | undefined)?.role;
 
-  // Encarregado: tela enxuta só com atalho de entrega
   if (role === "ENCARGADO") {
     return (
       <div className="space-y-6 max-w-lg mx-auto">
@@ -75,51 +74,65 @@ export default async function DashboardPage() {
   let avisos: ReturnType<typeof calcularAvisosAniversario> = [];
   let alertas: AlertaVencimento[] = [];
 
-  const dbTest = await testDatabase();
-  dbOk = dbTest.ok;
-  dbMessage = dbTest.message;
+  try {
+    const user = await requireUser();
+    const scopedEmpresa = empresaIdFilter(user);
 
-  if (dbOk) {
-    try {
-      const user = await requireUser();
-      const scopedEmpresa = empresaIdFilter(user);
+    const empresaWhere = scopedEmpresa
+      ? { ativo: true as const, id: scopedEmpresa }
+      : { ativo: true as const };
+    const colabWhere = scopedEmpresa
+      ? { ativo: true as const, empresaId: scopedEmpresa }
+      : { ativo: true as const };
 
-      const empresaWhere = scopedEmpresa
-        ? { ativo: true as const, id: scopedEmpresa }
-        : { ativo: true as const };
-      const colabWhere = scopedEmpresa
-        ? { ativo: true as const, empresaId: scopedEmpresa }
-        : { ativo: true as const };
+    const limite = new Date();
+    limite.setDate(limite.getDate() + JANELA_DIAS);
+    const hojeInicio = new Date();
+    hojeInicio.setHours(0, 0, 0, 0);
 
-      const limite = new Date();
-      limite.setDate(limite.getDate() + JANELA_DIAS);
+    // Contagens leves em paralelo (sem SELECT 1 extra)
+    const [e, c, p, a, cl, pc] = await Promise.all([
+      prisma.empresa.count({ where: empresaWhere }),
+      prisma.colaborador.count({ where: colabWhere }),
+      prisma.pGR.count({
+        where: {
+          status: { not: "VENCIDO" },
+          ...(scopedEmpresa ? { empresaId: scopedEmpresa } : {}),
+        },
+      }),
+      prisma.solicitacaoExame.count({
+        where: {
+          status: { in: ["PENDENTE", "ENVIADA_CLINICA", "EM_ATENDIMENTO"] },
+          ...(scopedEmpresa ? { empresaId: scopedEmpresa } : {}),
+        },
+      }),
+      prisma.clinica.count({ where: { ativo: true } }),
+      prisma.pCMSO.count({
+        where: {
+          status: { not: "VENCIDO" },
+          ...(scopedEmpresa ? { empresaId: scopedEmpresa } : {}),
+        },
+      }),
+    ]);
 
-      const [e, c, p, a, cl, pc, listaColab, treinamentos, asos, epis] = await Promise.all([
-        prisma.empresa.count({ where: empresaWhere }),
-        prisma.colaborador.count({ where: colabWhere }),
-        prisma.pGR.count({
+    empresas = e;
+    colaboradores = c;
+    pgrs = p;
+    asosPendentes = a;
+    clinicas = cl;
+    pcmso = pc;
+
+    // Alertas e aniversários com limites baixos (não bloqueia se falhar)
+    const [listaColab, treinamentos, asos] = await Promise.all([
+      prisma.colaborador
+        .findMany({
           where: {
-            status: { not: "VENCIDO" },
-            ...(scopedEmpresa ? { empresaId: scopedEmpresa } : {}),
+            ...colabWhere,
+            OR: [
+              { dataNascimento: { not: null } },
+              { dataAdmissao: { not: null } },
+            ],
           },
-        }),
-        prisma.solicitacaoExame.count({
-          where: {
-            status: { in: ["PENDENTE", "ENVIADA_CLINICA", "EM_ATENDIMENTO"] },
-            ...(scopedEmpresa ? { empresaId: scopedEmpresa } : {}),
-          },
-        }),
-        isAdmin(user)
-          ? prisma.clinica.count({ where: { ativo: true } })
-          : prisma.clinica.count({ where: { ativo: true } }),
-        prisma.pCMSO.count({
-          where: {
-            status: { not: "VENCIDO" },
-            ...(scopedEmpresa ? { empresaId: scopedEmpresa } : {}),
-          },
-        }),
-        prisma.colaborador.findMany({
-          where: colabWhere,
           select: {
             id: true,
             nome: true,
@@ -127,107 +140,71 @@ export default async function DashboardPage() {
             dataAdmissao: true,
             empresa: { select: { nomeFantasia: true, razaoSocial: true } },
           },
-          take: 500,
-        }),
-        prisma.treinamentoParticipante
-          .findMany({
-            where: {
-              dataValidade: { lte: limite },
-              ...(scopedEmpresa ? { colaborador: { empresaId: scopedEmpresa } } : {}),
-            },
-            include: {
-              colaborador: { select: { id: true, nome: true } },
-              treinamento: { select: { titulo: true } },
-            },
-            take: 50,
-          })
-          .catch(() => []),
-        prisma.aSO
-          .findMany({
-            where: {
-              dataValidade: { lte: limite },
-              ...(scopedEmpresa ? { colaborador: { empresaId: scopedEmpresa } } : {}),
-            },
-            include: {
-              colaborador: { select: { id: true, nome: true } },
-            },
-            take: 50,
-          })
-          .catch(() => []),
-        prisma.entregaEPI
-          .findMany({
-            where: {
-              ...(scopedEmpresa ? { colaborador: { empresaId: scopedEmpresa } } : {}),
-            },
-            include: {
-              colaborador: { select: { id: true, nome: true } },
-              epi: { select: { nome: true, ca: true, validadeCA: true } },
-            },
-            take: 100,
-          })
-          .catch(() => []),
-      ]);
+          take: 120,
+        })
+        .catch(() => []),
+      prisma.treinamentoParticipante
+        .findMany({
+          where: {
+            dataValidade: { gte: hojeInicio, lte: limite },
+            ...(scopedEmpresa ? { colaborador: { empresaId: scopedEmpresa } } : {}),
+          },
+          select: {
+            dataValidade: true,
+            colaborador: { select: { id: true, nome: true } },
+            treinamento: { select: { titulo: true } },
+          },
+          take: 15,
+          orderBy: { dataValidade: "asc" },
+        })
+        .catch(() => []),
+      prisma.aSO
+        .findMany({
+          where: {
+            dataValidade: { gte: hojeInicio, lte: limite },
+            ...(scopedEmpresa ? { colaborador: { empresaId: scopedEmpresa } } : {}),
+          },
+          select: {
+            dataValidade: true,
+            colaborador: { select: { id: true, nome: true } },
+          },
+          take: 15,
+          orderBy: { dataValidade: "asc" },
+        })
+        .catch(() => []),
+    ]);
 
-      empresas = e;
-      colaboradores = c;
-      pgrs = p;
-      asosPendentes = a;
-      clinicas = cl;
-      pcmso = pc;
-      avisos = calcularAvisosAniversario(listaColab, ANTECEDENCIA_DIAS);
+    avisos = calcularAvisosAniversario(listaColab, ANTECEDENCIA_DIAS).slice(0, 8);
 
-      for (const t of treinamentos as Array<{
-        dataValidade: Date | null;
-        colaborador: { id: string; nome: string };
-        treinamento: { titulo: string };
-      }>) {
-        if (!t.dataValidade) continue;
-        const d = diasAte(t.dataValidade);
-        alertas.push({
-          tipo: "treinamento",
-          titulo: t.treinamento.titulo,
-          pessoa: t.colaborador.nome,
-          href: `/colaboradores/${t.colaborador.id}`,
-          dias: d,
-          severidade: severidadePorDias(d),
-        });
-      }
-      for (const aso of asos as Array<{
-        dataValidade: Date | null;
-        colaborador: { id: string; nome: string };
-      }>) {
-        if (!aso.dataValidade) continue;
-        const d = diasAte(aso.dataValidade);
-        alertas.push({
-          tipo: "aso",
-          titulo: "ASO",
-          pessoa: aso.colaborador.nome,
-          href: `/colaboradores/${aso.colaborador.id}`,
-          dias: d,
-          severidade: severidadePorDias(d),
-        });
-      }
-      for (const ep of epis as Array<{
-        colaborador: { id: string; nome: string };
-        epi: { nome: string; ca: string | null; validadeCA: Date | null };
-      }>) {
-        if (!ep.epi.validadeCA) continue;
-        const d = diasAte(ep.epi.validadeCA);
-        if (d > JANELA_DIAS) continue;
-        alertas.push({
-          tipo: "ca",
-          titulo: `CA ${ep.epi.ca || "—"} · ${ep.epi.nome}`,
-          pessoa: ep.colaborador.nome,
-          href: `/colaboradores/${ep.colaborador.id}`,
-          dias: d,
-          severidade: severidadePorDias(d),
-        });
-      }
-      alertas.sort((x, y) => x.dias - y.dias);
-    } catch {
-      dbOk = false;
-      dbMessage = "Erro ao carregar indicadores.";
+    for (const t of treinamentos) {
+      if (!t.dataValidade) continue;
+      const d = diasAte(t.dataValidade);
+      alertas.push({
+        tipo: "treinamento",
+        titulo: t.treinamento.titulo,
+        pessoa: t.colaborador.nome,
+        href: `/colaboradores/${t.colaborador.id}`,
+        dias: d,
+        severidade: severidadePorDias(d),
+      });
     }
+    for (const aso of asos) {
+      if (!aso.dataValidade) continue;
+      const d = diasAte(aso.dataValidade);
+      alertas.push({
+        tipo: "aso",
+        titulo: "ASO",
+        pessoa: aso.colaborador.nome,
+        href: `/colaboradores/${aso.colaborador.id}`,
+        dias: d,
+        severidade: severidadePorDias(d),
+      });
+    }
+    alertas.sort((x, y) => x.dias - y.dias);
+  } catch (err) {
+    dbOk = false;
+    dbMessage =
+      err instanceof Error ? err.message.slice(0, 120) : "Erro ao carregar indicadores.";
   }
 
   const hoje = avisos.filter((a) => a.dias === 0);
@@ -304,10 +281,10 @@ export default async function DashboardPage() {
               <AlertTriangle className="w-5 h-5 text-safety-orange" />
               Vencimentos (próximos {JANELA_DIAS} dias)
             </CardTitle>
-            <CardDescription>ASO, treinamentos e validade de CA</CardDescription>
+            <CardDescription>ASO e treinamentos</CardDescription>
           </CardHeader>
           <CardContent className="space-y-2">
-            {alertas.slice(0, 12).map((al, i) => (
+            {alertas.slice(0, 10).map((al, i) => (
               <Link
                 key={i}
                 href={al.href}
@@ -336,7 +313,7 @@ export default async function DashboardPage() {
 
       {dbOk && alertas.length === 0 && (
         <div className="rounded-lg border border-safety-green-border bg-safety-green-soft px-4 py-3 text-sm text-safety-green">
-          Nenhum vencimento de ASO, treinamento ou CA nos próximos {JANELA_DIAS} dias.
+          Nenhum vencimento de ASO ou treinamento nos próximos {JANELA_DIAS} dias.
         </div>
       )}
 
@@ -362,11 +339,11 @@ export default async function DashboardPage() {
               )}
             </CardTitle>
             <CardDescription>
-              Idade e tempo de empresa — até {ANTECEDENCIA_DIAS} dias de antecedência
+              Até {ANTECEDENCIA_DIAS} dias de antecedência
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-2">
-            {avisos.slice(0, 10).map((av, i) => (
+            {avisos.map((av, i) => (
               <div
                 key={i}
                 className="flex items-center justify-between gap-2 rounded-lg border bg-white/80 px-3 py-2 text-sm"
@@ -375,7 +352,9 @@ export default async function DashboardPage() {
                   <strong>{av.nome}</strong>
                   {av.empresa ? ` · ${av.empresa}` : ""}
                   {av.tipo === "idade" && av.anos != null ? ` · ${av.anos} anos` : ""}
-                  {av.tipo === "empresa" && av.anos != null ? ` · ${av.anos} anos na empresa` : ""}
+                  {av.tipo === "empresa" && av.anos != null
+                    ? ` · ${av.anos} anos na empresa`
+                    : ""}
                 </span>
                 <span className="shrink-0 text-xs font-semibold text-violet-700">
                   {labelAntecedencia(av.dias)}
